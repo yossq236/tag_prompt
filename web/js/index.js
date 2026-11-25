@@ -1,16 +1,15 @@
 import { app as e } from "/scripts/app.js";
-//#region src/editorWorker.ts?sharedworker&url
+// src/editorWorker.ts?sharedworker&url
 var t = "/extensions/tag_prompt/assets/editorWorker.js", n = {
-	container: "_container_1wpqu_13",
-	linenoView: "_lineno-view_1wpqu_81",
-	selected: "_selected_1wpqu_83",
-	headerView: "_header-view_1wpqu_97",
-	bodyContainer: "_body-container_1wpqu_183",
-	highlightView: "_highlight-view_1wpqu_261",
-	suggestionView: "_suggestion-view_1wpqu_313"
+	container: "_container_jrges_13",
+	linenoView: "_lineno-view_jrges_85",
+	selected: "_selected_jrges_87",
+	headerView: "_header-view_jrges_101",
+	bodyContainer: "_body-container_jrges_263",
+	highlightView: "_highlight-view_jrges_353",
+	suggestionView: "_suggestion-view_jrges_425"
 };
-//#endregion
-//#region src/utils.ts
+// src/utils.ts
 function r(e) {
 	return e === " " || e === "," || e === "\n" || 256 <= e.charCodeAt(0);
 }
@@ -18,7 +17,9 @@ function i(e, t, n, r) {
 	let i = document.createElement(e);
 	return t && (i.className = t), n && Object.entries(n).forEach(([e, t]) => {
 		i.setAttribute(e, t);
-	}), r && r.forEach((e) => i.appendChild(e)), i;
+	}), r && r.forEach((e) => {
+		typeof e == "string" ? i.appendChild(document.createTextNode(e)) : i.appendChild(e);
+	}), i;
 }
 function a(e, t) {
 	let n = e.substring(0, t);
@@ -28,16 +29,210 @@ function a(e, t) {
 		column: t - n.lastIndexOf("\n") - 1
 	};
 }
-//#endregion
-//#region src/editor.ts
+// src/editor.ts
 function o(e) {
 	return typeof e == "object" && !!e && "text" in e && "selectionStart" in e && "selectionEnd" in e && "scrollTop" in e && "scrollLeft" in e;
 }
-var s = class extends HTMLElement {
+function s(e) {
+	return typeof e == "object" && !!e && "text" in e && "selectionStart" in e && "selectionEnd" in e && "scrollTop" in e && "scrollLeft" in e && "tabs" in e;
+}
+var c = class {
+	_value;
+	_dirty;
+	constructor() {
+		this._value = "", this._dirty = !1;
+	}
+	update(e) {
+		this._value !== e && (this._value = e, this._dirty = !0);
+	}
+	complete() {
+		this._dirty = !1;
+	}
+	get value() {
+		return this._value;
+	}
+	get dirty() {
+		return this._dirty;
+	}
+}, l = class {
+	_width;
+	_height;
+	_dirty;
+	constructor(e = 0, t = 0, n = !1) {
+		this._width = e, this._height = t, this._dirty = n;
+	}
+	update(e, t) {
+		(this._width !== e || this._height !== t) && (this._width = e, this._height = t, this._dirty = !0);
+	}
+	updateWidth(e, t = !1) {
+		(this._width !== e || t) && (this._width = e, this._dirty = !0);
+	}
+	updateHeight(e, t = !1) {
+		(this._height !== e || t) && (this._height = e, this._dirty = !0);
+	}
+	complete() {
+		this._dirty = !1;
+	}
+	get width() {
+		return this._width;
+	}
+	get height() {
+		return this._height;
+	}
+	get dirty() {
+		return this._dirty;
+	}
+}, u = class {
+	_top;
+	_left;
+	_dirtyTop;
+	_dirtyLeft;
+	constructor(e = 0, t = 0, n = !1, r = !1) {
+		this._top = e, this._left = t, this._dirtyTop = n, this._dirtyLeft = r;
+	}
+	update(e, t, n = !1) {
+		this.updateTop(e, n), this.updateLeft(t, n);
+	}
+	updateTop(e, t = !1) {
+		(this._top !== e || t) && (this._top = e, this._dirtyTop = !0);
+	}
+	updateLeft(e, t = !1) {
+		(this._left !== e || t) && (this._left = e, this._dirtyLeft = !0);
+	}
+	complete() {
+		this.completeTop(), this.completeLeft();
+	}
+	completeTop() {
+		this._dirtyTop = !1;
+	}
+	completeLeft() {
+		this._dirtyLeft = !1;
+	}
+	get top() {
+		return this._top;
+	}
+	get left() {
+		return this._left;
+	}
+	get dirtyTop() {
+		return this._dirtyTop;
+	}
+	get dirtyLeft() {
+		return this._dirtyLeft;
+	}
+}, d = class {
+	_position;
+	_column;
+	_row;
+	_dirty;
+	constructor() {
+		this._position = 0, this._column = 0, this._row = 0, this._dirty = !1;
+	}
+	update(e) {
+		this._dirty = this._position !== e.position, this._position = e.position, this._column = e.column, this._row = e.row;
+	}
+	complete() {
+		this._dirty = !1;
+	}
+	get position() {
+		return this._position;
+	}
+	get column() {
+		return this._column;
+	}
+	get row() {
+		return this._row;
+	}
+	get dirty() {
+		return this._dirty;
+	}
+}, f = class {
+	_tabs;
+	_current;
+	_visible;
+	_dirty;
+	constructor() {
+		this._tabs = Array({
+			name: "--- default ---",
+			text: "",
+			selectionStart: 0,
+			selectionEnd: 0,
+			scrollTop: 0,
+			scrollLeft: 0
+		}), this._current = 0, this._visible = !1, this._dirty = !0;
+	}
+	update(e, t) {
+		this._tabs = e, this._current = t, this._dirty = !0;
+	}
+	getTab(e) {
+		if (0 <= e && e < this._tabs.length) return this._tabs[e];
+	}
+	storeTab(e, t, n, r, i, a, o) {
+		if (0 <= e && e < this._tabs.length) {
+			var s = this._tabs[e];
+			s.name = t, s.text = n, s.selectionStart = r, s.selectionEnd = i, s.scrollTop = a, s.scrollLeft = o, this._dirty = !0;
+		}
+	}
+	appendTab() {
+		this._tabs.push({
+			name: "--- new ---",
+			text: "",
+			selectionStart: 0,
+			selectionEnd: 0,
+			scrollTop: 0,
+			scrollLeft: 0
+		}), this._dirty = !0;
+	}
+	removeTab() {
+		1 < this._tabs.length && 0 <= this._current && this._current < this._tabs.length && (this._tabs.splice(this._current, 1), this._current = Math.min(this._current, this._tabs.length - 1), this._dirty = !0);
+	}
+	complete() {
+		this._dirty = !1;
+	}
+	get current() {
+		return this._current;
+	}
+	set current(e) {
+		this._current !== e && (this._current = e, this._dirty = !0);
+	}
+	get name() {
+		return 0 <= this._current && this._current < this._tabs.length ? this._tabs[this._current].name : "";
+	}
+	set name(e) {
+		0 <= this._current && this._current < this._tabs.length && (this._tabs[this._current].name = e, this._dirty = !0);
+	}
+	get content() {
+		return this._tabs.map((e, t) => `<option value="${t}">${e.name}</option>`).join("");
+	}
+	get visible() {
+		return this._visible;
+	}
+	set visible(e) {
+		this._visible !== e && (this._visible = e, this._dirty = !0);
+	}
+	get dirty() {
+		return this._dirty;
+	}
+	get tabs() {
+		return this._tabs;
+	}
+}, p = class extends HTMLElement {
 	container;
 	headerView;
+	headerViewDiv1;
+	headerViewTabInput;
+	headerViewTabDropdown;
+	headerViewTabDropdownListenerClick;
+	headerViewTabSelect;
+	headerViewTabSelectListenerChange;
+	headerViewDiv2;
+	headerViewTabAdd;
+	headerViewTabAddListenerClick;
+	headerViewTabDel;
+	headerViewTabDelListenerClick;
 	headerViewSelect;
 	headerViewListenerChange;
+	headerViewTabState;
 	headerViewState;
 	linenoView;
 	linenoViewPre;
@@ -54,21 +249,22 @@ var s = class extends HTMLElement {
 	textareaListenerScroll;
 	textareaResizeObserver;
 	textareaListenerSelectionchange;
-	textareaContent;
-	textareaSelectionStart;
-	textareaSelectionEnd;
-	textareaScrollSize;
-	textareaClientSize;
-	textareaScrollPosition;
+	textareaContentState;
+	textareaSelectionStartState;
+	textareaSelectionEndState;
+	textareaScrollSizeState;
+	textareaClientSizeState;
+	textareaScrollPositionState;
 	suggestionView;
 	suggestionViewSelect;
 	suggestionViewListenerKeydown;
-	suggestionViewListenerClick;
 	suggestionViewState;
+	documentListenerClick;
 	worker;
 	tickAnimationFrameID;
+	connected = !1;
 	constructor() {
-		super(), this.headerViewListenerChange = (e) => this.handleHeaderViewChange(e), this.headerViewState = {
+		super(), this.headerViewTabDropdownListenerClick = (e) => this.handleHeaderViewTabDropdownClick(e), this.headerViewTabSelectListenerChange = (e) => this.handleHeaderViewTabSelectChange(e), this.headerViewTabAddListenerClick = (e) => this.handleHeaderViewTabAddClick(e), this.headerViewTabDelListenerClick = (e) => this.handleHeaderViewTabDelClick(e), this.headerViewTabState = new f(), this.headerViewListenerChange = (e) => this.handleHeaderViewChange(e), this.headerViewState = {
 			content: "",
 			dirty: !1
 		}, this.linenoViewState = {
@@ -83,85 +279,111 @@ var s = class extends HTMLElement {
 			row_start: 0,
 			row_end: 0,
 			dirty: !1
-		}, this.textareaListenerKeydown = (e) => this.handleTextareaKeyDown(e), this.textareaListenerInput = (e) => this.handleTextareaInput(e), this.textareaListenerScroll = (e) => this.handleTextareaScroll(e), this.textareaResizeObserver = new ResizeObserver((e) => this.handleTextareaReSize(e)), this.textareaListenerSelectionchange = (e) => this.handleTextareaSelectionchange(e), this.textareaContent = {
-			value: "",
-			dirty: !0
-		}, this.textareaSelectionStart = {
-			position: 0,
-			column: 0,
-			row: 0,
-			dirty: !1
-		}, this.textareaSelectionEnd = {
-			position: 0,
-			column: 0,
-			row: 0,
-			dirty: !1
-		}, this.textareaScrollSize = {
-			width: 0,
-			height: 0,
-			dirty: !1
-		}, this.textareaClientSize = {
-			width: 0,
-			height: 0,
-			dirty: !1
-		}, this.textareaScrollPosition = {
-			top: 0,
-			left: 0,
-			dirty_top: !1,
-			dirty_left: !1
-		}, this.suggestionViewListenerKeydown = (e) => this.handleSuggestionViewKeyDown(e), this.suggestionViewListenerClick = (e) => this.handleSuggestionViewClick(e), this.suggestionViewState = {
+		}, this.textareaListenerKeydown = (e) => this.handleTextareaKeyDown(e), this.textareaListenerInput = (e) => this.handleTextareaInput(e), this.textareaListenerScroll = (e) => this.handleTextareaScroll(e), this.textareaResizeObserver = new ResizeObserver((e) => this.handleTextareaReSize(e)), this.textareaListenerSelectionchange = (e) => this.handleTextareaSelectionchange(e), this.textareaContentState = new c(), this.textareaSelectionStartState = new d(), this.textareaSelectionEndState = new d(), this.textareaScrollSizeState = new l(), this.textareaClientSizeState = new l(), this.textareaScrollPositionState = new u(), this.suggestionViewListenerKeydown = (e) => this.handleSuggestionViewKeyDown(e), this.suggestionViewState = {
 			content: "",
 			visible: !1,
 			dirty: !1
-		}, this.tickAnimationFrameID = 0;
+		}, this.documentListenerClick = (e) => this.handleDocumentClick(e), this.tickAnimationFrameID = 0, this.connected = !1;
 	}
 	connectedCallback() {
 		this.container = i("div", n.container, void 0, [
-			this.headerView = i("div", n.headerView, void 0, [this.headerViewSelect = i("select")]),
+			this.headerView = i("div", n.headerView, void 0, [
+				this.headerViewDiv1 = i("div", void 0, void 0, [
+					this.headerViewTabInput = i("input", void 0, { type: "text" }),
+					this.headerViewTabDropdown = i("button", void 0, void 0, ["▼"]),
+					this.headerViewTabSelect = i("select", void 0, { size: "5" })
+				]),
+				this.headerViewDiv2 = i("div", void 0, void 0, [this.headerViewTabAdd = i("button", void 0, void 0, ["＋"]), this.headerViewTabDel = i("button", void 0, void 0, ["－"])]),
+				this.headerViewSelect = i("select")
+			]),
 			this.linenoView = i("div", n.linenoView, void 0, [this.linenoViewPre = i("pre", void 0, void 0, [this.linenoViewCode = i("code")])]),
 			this.bodyContainer = i("div", n.bodyContainer, void 0, [
 				this.highlightView = i("div", n.highlightView, void 0, [this.highlightViewPre = i("pre", void 0, void 0, [this.highlightViewCode = i("code")])]),
 				this.textarea = i("textarea", "comfy-multiline-input", {
+					autocapitalize: "off",
+					autocomplete: "off",
 					spellcheck: "false",
 					"data-capture-wheel": "true"
 				}),
 				this.suggestionView = i("div", n.suggestionView, void 0, [this.suggestionViewSelect = i("select", void 0, { size: "10" })])
 			])
-		]), this.appendChild(this.container), this.worker = new SharedWorker(t), this.worker.port.onmessage = (e) => this.handleWorkerMessage(e), this.tickAnimationFrameID = 0, this.addHeaderViewEvents(), this.addTextareaEvents(), this.addSuggestionViewEvents(), this.reflectContentToTextarea(), this.reflectScrollPositionToTextarea();
+		]), this.appendChild(this.container), this.worker = new SharedWorker(t), this.worker.port.onmessage = (e) => this.handleWorkerMessage(e), this.tickAnimationFrameID = 0, this.addHeaderViewEvents(), this.addTextareaEvents(), this.addSuggestionViewEvents(), this.addDocumentEvents(), this.connected = !0, this.reflectToTextarea();
 	}
 	disconnectedCallback() {
-		this.worker?.port.close(), this.removeSuggestionViewEvents(), this.removeTextareaEvents(), this.removeHeaderViewEvents(), this.suggestionViewSelect.parentElement?.removeChild(this.suggestionViewSelect), this.suggestionView.parentElement?.removeChild(this.suggestionView), this.textarea.parentElement?.removeChild(this.textarea), this.highlightViewCode.parentElement?.removeChild(this.highlightViewCode), this.highlightViewPre.parentElement?.removeChild(this.highlightViewPre), this.highlightView.parentElement?.removeChild(this.highlightView), this.bodyContainer.parentElement?.removeChild(this.bodyContainer), this.linenoViewCode.parentElement?.removeChild(this.linenoViewCode), this.linenoViewPre.parentElement?.removeChild(this.linenoViewPre), this.linenoView.parentElement?.removeChild(this.linenoView), this.headerViewSelect.parentElement?.removeChild(this.headerViewSelect), this.headerView.parentElement?.removeChild(this.headerView), this.container.parentElement?.removeChild(this.container);
+		this.connected = !1, this.worker?.port.close(), this.removeDocumentEvents(), this.removeSuggestionViewEvents(), this.removeTextareaEvents(), this.removeHeaderViewEvents(), this.suggestionViewSelect.parentElement?.removeChild(this.suggestionViewSelect), this.suggestionView.parentElement?.removeChild(this.suggestionView), this.textarea.parentElement?.removeChild(this.textarea), this.highlightViewCode.parentElement?.removeChild(this.highlightViewCode), this.highlightViewPre.parentElement?.removeChild(this.highlightViewPre), this.highlightView.parentElement?.removeChild(this.highlightView), this.bodyContainer.parentElement?.removeChild(this.bodyContainer), this.linenoViewCode.parentElement?.removeChild(this.linenoViewCode), this.linenoViewPre.parentElement?.removeChild(this.linenoViewPre), this.linenoView.parentElement?.removeChild(this.linenoView), this.headerViewTabInput.parentElement?.removeChild(this.headerViewTabInput), this.headerViewTabDropdown.parentElement?.removeChild(this.headerViewTabDropdown), this.headerViewTabSelect.parentElement?.removeChild(this.headerViewTabSelect), this.headerViewTabAdd.parentElement?.removeChild(this.headerViewTabAdd), this.headerViewTabDel.parentElement?.removeChild(this.headerViewTabDel), this.headerViewSelect.parentElement?.removeChild(this.headerViewSelect), this.headerViewDiv1.parentElement?.removeChild(this.headerViewDiv1), this.headerViewDiv2.parentElement?.removeChild(this.headerViewDiv2), this.headerView.parentElement?.removeChild(this.headerView), this.container.parentElement?.removeChild(this.container);
 	}
 	get state() {
-		return JSON.stringify({
-			text: this.textarea ? this.textarea.value : this.textareaContent.value,
-			selectionStart: this.textarea ? this.textarea.selectionStart : this.textareaSelectionStart.position,
-			selectionEnd: this.textarea ? this.textarea.selectionEnd : this.textareaSelectionEnd.position,
-			scrollTop: this.textareaScrollPosition.top,
-			scrollLeft: this.textareaScrollPosition.left
+		var e = this.textarea ? this.textarea.value : this.textareaContentState.value, t = this.textarea ? this.textarea.selectionStart : this.textareaSelectionStartState.position, n = this.textarea ? this.textarea.selectionEnd : this.textareaSelectionEndState.position, r = this.textareaScrollPositionState.top, i = this.textareaScrollPositionState.left, a = this.headerViewTabState.current;
+		return this.headerViewTabState.storeTab(a, this.headerViewTabState.name, e, t, n, r, i), JSON.stringify({
+			text: e,
+			selectionStart: t,
+			selectionEnd: n,
+			scrollTop: r,
+			scrollLeft: i,
+			tabs: this.headerViewTabState.tabs,
+			current: a
 		});
 	}
 	set state(e) {
 		let t = {
-			text: e,
+			text: "",
 			selectionStart: 0,
 			selectionEnd: 0,
 			scrollTop: 0,
-			scrollLeft: 0
+			scrollLeft: 0,
+			tabs: [{
+				name: "--- default ---",
+				text: "",
+				selectionStart: 0,
+				selectionEnd: 0,
+				scrollTop: 0,
+				scrollLeft: 0
+			}],
+			current: 0
 		};
 		try {
 			let n = JSON.parse(e);
-			o(n) && (t = n);
-		} catch {}
-		this.textareaContent.dirty = this.textareaContent.value !== t.text, this.textareaContent.value = t.text;
-		let n = a(t.text, t.selectionStart), r = a(t.text, t.selectionEnd);
-		this.textareaSelectionStart.dirty = this.textareaSelectionStart.position !== n.position, this.textareaSelectionStart.position = n.position, this.textareaSelectionStart.column = n.column, this.textareaSelectionStart.row = n.row, this.textareaSelectionEnd.dirty = this.textareaSelectionEnd.position !== r.position, this.textareaSelectionEnd.position = r.position, this.textareaSelectionEnd.column = r.column, this.textareaSelectionEnd.row = r.row, this.textareaScrollPosition.dirty_top = this.textareaScrollPosition.top !== t.scrollTop, this.textareaScrollPosition.dirty_left = this.textareaScrollPosition.left !== t.scrollLeft, this.textareaScrollPosition.top = t.scrollTop, this.textareaScrollPosition.left = t.scrollLeft, this.reflectContentToTextarea(), this.reflectScrollPositionToTextarea();
+			s(n) ? (t.text = n.text, t.selectionStart = n.selectionStart, t.selectionEnd = n.selectionEnd, t.scrollTop = n.scrollTop, t.scrollLeft = n.scrollLeft, t.tabs = n.tabs, t.current = n.current) : o(n) ? (t.text = n.text, t.selectionStart = n.selectionStart, t.selectionEnd = n.selectionEnd, t.scrollTop = n.scrollTop, t.scrollLeft = n.scrollLeft, t.tabs[0].text = e, t.tabs[0].selectionStart = n.selectionStart, t.tabs[0].selectionEnd = n.selectionEnd, t.tabs[0].scrollTop = n.scrollTop, t.tabs[0].scrollLeft = n.scrollLeft) : (t.text = e, t.tabs[0].text = e);
+		} catch {
+			t.text = e;
+		}
+		this.textareaContentState.update(t.text), this.textareaSelectionStartState.update(a(t.text, t.selectionStart)), this.textareaSelectionEndState.update(a(t.text, t.selectionEnd)), this.textareaScrollPositionState.update(t.scrollTop, t.scrollLeft), this.headerViewTabState.update(t.tabs, t.current), this.connected && this.reflectToTextarea();
 	}
 	addHeaderViewEvents() {
-		this.headerViewSelect.addEventListener("change", this.headerViewListenerChange);
+		this.headerViewTabDropdown.addEventListener("click", this.headerViewTabDropdownListenerClick), this.headerViewTabSelect.addEventListener("change", this.headerViewTabSelectListenerChange), this.headerViewTabAdd.addEventListener("click", this.headerViewTabAddListenerClick), this.headerViewTabDel.addEventListener("click", this.headerViewTabDelListenerClick), this.headerViewSelect.addEventListener("change", this.headerViewListenerChange);
 	}
 	removeHeaderViewEvents() {
-		this.headerViewSelect.removeEventListener("change", this.headerViewListenerChange);
+		this.headerViewTabDropdown.removeEventListener("click", this.headerViewTabDropdownListenerClick), this.headerViewTabSelect.removeEventListener("change", this.headerViewTabSelectListenerChange), this.headerViewTabAdd.removeEventListener("click", this.headerViewTabAddListenerClick), this.headerViewTabDel.removeEventListener("click", this.headerViewTabDelListenerClick), this.headerViewSelect.removeEventListener("change", this.headerViewListenerChange);
+	}
+	isVisibleHeaderViewTabSelect() {
+		return this.headerViewTabSelect.style.visibility === "visible";
+	}
+	visibleHeaderViewTabSelect() {
+		this.headerViewTabState.visible || (this.headerViewTabState.visible = !0, this.requestTickAnimationFrame());
+	}
+	hiddenHeaderViewTabSelect() {
+		this.headerViewTabState.visible && (this.headerViewTabState.visible = !1, this.requestTickAnimationFrame());
+	}
+	focusHeaderViewTabSelect() {
+		this.isVisibleHeaderViewTabSelect() && (this.headerViewTabSelect.selectedIndex = 0, this.headerViewTabSelect.scrollTop = 0, this.headerViewTabSelect.focus());
+	}
+	handleHeaderViewTabDropdownClick(e) {
+		this.headerViewTabState.visible ? this.hiddenHeaderViewTabSelect() : (this.headerViewTabState.name = this.headerViewTabInput.value, this.visibleHeaderViewTabSelect()), e.stopPropagation();
+	}
+	handleHeaderViewTabSelectChange(e) {
+		let t = this.headerViewTabState.current, n = this.headerViewTabSelect.selectedIndex;
+		if (t !== n) {
+			this.headerViewTabState.storeTab(t, this.headerViewTabInput.value, this.textarea.value, this.textarea.selectionStart, this.textarea.selectionEnd, this.textareaScrollPositionState.top, this.textareaScrollPositionState.left);
+			var r = this.headerViewTabState.getTab(n);
+			r && (this.textareaContentState.update(r.text), this.textareaSelectionStartState.update(a(r.text, r.selectionStart)), this.textareaSelectionEndState.update(a(r.text, r.selectionEnd)), this.textareaScrollPositionState.update(r.scrollTop, r.scrollLeft), this.reflectToTextarea()), this.headerViewTabState.current = n;
+		}
+		this.headerViewTabState.visible = !1, this.requestTickAnimationFrame(), e.stopPropagation();
+	}
+	handleHeaderViewTabAddClick(e) {
+		this.headerViewTabState.appendTab(), this.requestTickAnimationFrame(), e.stopPropagation();
+	}
+	handleHeaderViewTabDelClick(e) {
+		this.headerViewTabState.removeTab(), this.requestTickAnimationFrame(), e.stopPropagation();
 	}
 	handleHeaderViewChange(e) {
 		let t = parseInt(e.target.value);
@@ -173,13 +395,13 @@ var s = class extends HTMLElement {
 		}
 	}
 	reflectToHeaderView() {
-		if (this.headerViewState.dirty) {
+		if (this.headerViewTabState.dirty && (this.headerViewTabInput.value = this.headerViewTabState.name, this.headerViewTabState.visible ? (this.headerViewTabSelect.innerHTML = this.headerViewTabState.content, this.headerViewTabSelect.style.visibility = "visible") : this.headerViewTabSelect.style.visibility !== "hidden" && (this.headerViewTabSelect.style.visibility = "hidden"), this.headerViewTabState.complete()), this.headerViewState.dirty) {
 			let e = this.headerViewSelect.selectedIndex;
 			this.headerViewSelect.innerHTML = this.headerViewState.content, this.headerViewSelect.selectedIndex = e, this.headerViewState.dirty = !1;
 		}
 	}
 	reflectToLinenoView() {
-		let e = this.linenoViewState.dirty, t = this.linenoViewState.dirty || this.textareaSelectionStart.dirty || this.textareaSelectionEnd.dirty;
+		let e = this.linenoViewState.dirty, t = this.linenoViewState.dirty || this.textareaSelectionStartState.dirty || this.textareaSelectionEndState.dirty;
 		if (e) {
 			this.linenoViewCode.innerHTML = this.linenoViewState.content;
 			let e = this.linenoViewCode.querySelectorAll("span"), t = e.length, n = [];
@@ -193,27 +415,18 @@ var s = class extends HTMLElement {
 			this.linenoViewState.rows = n, this.linenoViewState.dirty = !1;
 		}
 		if (t) {
-			let e = this.textareaSelectionStart, t = this.textareaSelectionEnd, r = e.row, i = e.row < t.row && t.column === 0 ? t.row - 1 : t.row;
+			let e = this.textareaSelectionStartState, t = this.textareaSelectionEndState, r = e.row, i = e.row < t.row && t.column === 0 ? t.row - 1 : t.row;
 			this.linenoViewCode.querySelectorAll("span." + n.selected).forEach((e) => e.classList.toggle(n.selected, !1)), this.linenoViewCode.querySelectorAll("span:nth-of-type(n+" + (r + 1) + "):nth-of-type(-n+" + (i + 1) + ")").forEach((e) => e.classList.toggle(n.selected, !0));
 		}
-		this.textareaScrollSize.dirty && (this.linenoViewPre.style.height = this.textareaScrollSize.height + "px"), this.textareaClientSize.dirty && (this.linenoView.style.height = this.textareaClientSize.height + "px"), this.textareaScrollPosition.dirty_top && (this.linenoView.scrollTop = this.textareaScrollPosition.top);
+		this.textareaScrollSizeState.dirty && (this.linenoViewPre.style.height = this.textareaScrollSizeState.height + "px"), this.textareaClientSizeState.dirty && (this.linenoView.style.height = this.textareaClientSizeState.height + "px"), this.textareaScrollPositionState.dirtyTop && (this.linenoView.scrollTop = this.textareaScrollPositionState.top);
 	}
 	reflectToHighlightView() {
-		let e = {
-			width: this.textareaScrollSize.width,
-			height: 0,
-			dirty: this.textareaScrollSize.dirty
-		}, t = {
-			top: 0,
-			left: this.textareaScrollPosition.left,
-			dirty_top: !1,
-			dirty_left: this.textareaScrollPosition.dirty_left
-		};
-		if (this.highlightViewState.dirty || this.textareaClientSize.dirty || this.textareaScrollPosition.dirty_top) {
-			let n = this.textareaScrollPosition.top, r = n + this.textareaClientSize.height, i = Math.max(0, this.linenoViewState.rows.findIndex((e) => n < e.bottom)), a = Math.max(0, this.linenoViewState.rows.findLastIndex((e) => e.top < r));
-			(this.highlightViewState.row_start !== i || this.highlightViewState.row_end !== a) && (this.highlightViewState.row_start = i, this.highlightViewState.row_end = a, this.highlightViewState.dirty = !0), (this.highlightViewState.viewport_top !== n || this.highlightViewState.viewport_bottom !== r) && (this.highlightViewState.viewport_top = n, this.highlightViewState.viewport_bottom = r), e.height = (a < this.linenoViewState.rows.length ? this.linenoViewState.rows[a].bottom : 0) - (i < this.linenoViewState.rows.length ? this.linenoViewState.rows[i].top : 0), e.dirty = !0, t.top = n - (i < this.linenoViewState.rows.length ? this.linenoViewState.rows[i].top : 0), t.dirty_top = !0, this.highlightViewState.dirty && (this.highlightViewCode.innerHTML = this.highlightViewState.rows.slice(i, a + 1).join("\n"), this.highlightViewState.dirty = !1);
+		let e = new l(this.textareaScrollSizeState.width, 0, this.textareaScrollSizeState.dirty), t = new u(0, this.textareaScrollPositionState.left, !1, this.textareaScrollPositionState.dirtyLeft);
+		if (this.highlightViewState.dirty || this.textareaClientSizeState.dirty || this.textareaScrollPositionState.dirtyTop) {
+			let n = this.textareaScrollPositionState.top, r = n + this.textareaClientSizeState.height, i = Math.max(0, this.linenoViewState.rows.findIndex((e) => n < e.bottom)), a = Math.max(0, this.linenoViewState.rows.findLastIndex((e) => e.top < r));
+			(this.highlightViewState.row_start !== i || this.highlightViewState.row_end !== a) && (this.highlightViewState.row_start = i, this.highlightViewState.row_end = a, this.highlightViewState.dirty = !0), (this.highlightViewState.viewport_top !== n || this.highlightViewState.viewport_bottom !== r) && (this.highlightViewState.viewport_top = n, this.highlightViewState.viewport_bottom = r), e.updateHeight((a < this.linenoViewState.rows.length ? this.linenoViewState.rows[a].bottom : 0) - (i < this.linenoViewState.rows.length ? this.linenoViewState.rows[i].top : 0), !0), t.updateTop(n - (i < this.linenoViewState.rows.length ? this.linenoViewState.rows[i].top : 0), !0), this.highlightViewState.dirty && (this.highlightViewCode.innerHTML = this.highlightViewState.rows.slice(i, a + 1).join("\n"), this.highlightViewState.dirty = !1);
 		}
-		e.dirty && (this.highlightViewPre.style.width = e.width + "px", this.highlightViewPre.style.height = e.height + "px"), this.textareaClientSize.dirty && (this.highlightView.style.width = this.textareaClientSize.width + "px", this.highlightView.style.height = this.textareaClientSize.height + "px"), t.dirty_left && (this.highlightView.scrollLeft = t.left), t.dirty_top && (this.highlightView.scrollTop = t.top);
+		e.dirty && (this.highlightViewPre.style.width = e.width + "px", this.highlightViewPre.style.height = e.height + "px"), this.textareaClientSizeState.dirty && (this.highlightView.style.width = this.textareaClientSizeState.width + "px", this.highlightView.style.height = this.textareaClientSizeState.height + "px"), t.dirtyLeft && (this.highlightView.scrollLeft = t.left), t.dirtyTop && (this.highlightView.scrollTop = t.top);
 	}
 	addTextareaEvents() {
 		this.textarea.addEventListener("keydown", this.textareaListenerKeydown), this.textarea.addEventListener("input", this.textareaListenerInput), this.textarea.addEventListener("scroll", this.textareaListenerScroll), this.textareaResizeObserver.observe(this.textarea), this.textarea.addEventListener("selectionchange", this.textareaListenerSelectionchange);
@@ -222,16 +435,18 @@ var s = class extends HTMLElement {
 		this.textarea.removeEventListener("keydown", this.textareaListenerKeydown), this.textarea.removeEventListener("input", this.textareaListenerInput), this.textarea.removeEventListener("scroll", this.textareaListenerScroll), this.textareaResizeObserver.unobserve(this.textarea), this.textareaResizeObserver.disconnect(), this.textarea.removeEventListener("selectionchange", this.textareaListenerSelectionchange);
 	}
 	handleTextareaKeyDown(e) {
-		if (!(e.defaultPrevented || e.repeat)) if (e.ctrlKey || e.metaKey) e.key === "/" && (this.toggleComment(), e.preventDefault());
-		else if (this.isVisibleSuggestionView()) {
-			if (e.key === "Tab") this.hiddenSuggestionView(), this.insertValue("    "), e.preventDefault();
-			else if (e.key === "Escape" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp") this.hiddenSuggestionView();
-			else if (e.key === "ArrowDown") this.focusSuggestionView(), e.preventDefault();
-			else if (e.key === "Enter") {
-				let t = this.getSelectSuggestionWord(0);
-				t && (this.hiddenSuggestionView(), this.textarea.focus(), this.applySuggestionWordToTextarea(t), e.preventDefault());
-			}
-		} else e.key === "Tab" && (this.insertValue("    "), e.preventDefault());
+		if (!(e.defaultPrevented || e.repeat)) {
+			if (e.ctrlKey || e.metaKey) e.key === "/" && (this.toggleComment(), e.preventDefault());
+			else if (this.isVisibleSuggestionView()) {
+				if (e.key === "Tab") this.hiddenSuggestionView(), this.insertValue("    "), e.preventDefault();
+				else if (e.key === "Escape" || e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp") this.hiddenSuggestionView();
+				else if (e.key === "ArrowDown") this.focusSuggestionView(), e.preventDefault();
+				else if (e.key === "Enter") {
+					let t = this.getSelectSuggestionWord(0);
+					t && (this.hiddenSuggestionView(), this.textarea.focus(), this.applySuggestionWordToTextarea(t), e.preventDefault());
+				}
+			} else e.key === "Tab" && (this.insertValue("    "), e.preventDefault());
+		}
 	}
 	handleTextareaInput(e) {
 		this.requestTickAnimationFrame(), this.postWorkerInput();
@@ -245,41 +460,36 @@ var s = class extends HTMLElement {
 	handleTextareaSelectionchange(e) {
 		this.requestTickAnimationFrame();
 	}
-	reflectContentToTextarea() {
-		this.textareaContent.dirty && this.textarea && (this.textarea.value = this.textareaContent.value, this.textarea.selectionStart = this.textareaSelectionStart.position, this.textarea.selectionEnd = this.textareaSelectionEnd.position, this.textareaContent.dirty = !0, this.postWorkerUpdate());
+	reflectToTextarea() {
+		this.textareaContentState.dirty && this.textarea && (this.textarea.value = this.textareaContentState.value, this.textarea.selectionStart = this.textareaSelectionStartState.position, this.textarea.selectionEnd = this.textareaSelectionEndState.position, this.textareaContentState.complete(), this.postWorkerUpdate()), (this.textareaScrollPositionState.dirtyTop || this.textareaScrollPositionState.dirtyLeft) && this.textarea && (this.textarea.scrollTop = this.textareaScrollPositionState.top, this.textarea.scrollLeft = this.textareaScrollPositionState.left);
 	}
 	storeSelection() {
 		let e = this.textarea.selectionStart, t = this.textarea.selectionEnd, n = this.textarea.value, r = a(n, e), i = a(n, t);
-		this.textareaSelectionStart.position !== r.position && (this.textareaSelectionStart.position = r.position, this.textareaSelectionStart.column = r.column, this.textareaSelectionStart.row = r.row, this.textareaSelectionStart.dirty = !0), this.textareaSelectionEnd.position !== i.position && (this.textareaSelectionEnd.position = i.position, this.textareaSelectionEnd.column = i.column, this.textareaSelectionEnd.row = i.row, this.textareaSelectionEnd.dirty = !0);
+		this.textareaSelectionStartState.update(r), this.textareaSelectionEndState.update(i);
 	}
 	reflectedSelection() {
-		this.textareaSelectionStart.dirty = !1, this.textareaSelectionEnd.dirty = !1;
+		this.textareaSelectionStartState.complete(), this.textareaSelectionEndState.complete();
 	}
 	storeScrollSize() {
 		let e = this.textarea.scrollWidth, t = this.textarea.scrollHeight;
-		(this.textareaScrollSize.width !== e || this.textareaScrollSize.height !== t) && (this.textareaScrollSize.width = e, this.textareaScrollSize.height = t, this.textareaScrollSize.dirty = !0);
+		this.textareaScrollSizeState.update(e, t);
 	}
 	reflectedScrollSize() {
-		this.textareaScrollSize.dirty = !1;
+		this.textareaScrollSizeState.complete();
 	}
 	storeClientSize() {
 		let e = this.textarea.clientWidth, t = this.textarea.clientHeight;
-		(this.textareaClientSize.width !== e || this.textareaClientSize.height !== t) && (this.textareaClientSize.width = e, this.textareaClientSize.height = t, this.textareaClientSize.dirty = !0);
+		this.textareaClientSizeState.update(e, t);
 	}
 	reflectedClientSize() {
-		this.textareaClientSize.dirty = !1;
+		this.textareaClientSizeState.complete();
 	}
 	storeScrollPosition() {
 		let e = this.textarea.scrollTop, t = this.textarea.scrollLeft;
-		this.textareaScrollPosition.top !== e && (this.textareaScrollPosition.top = e, this.textareaScrollPosition.dirty_top = !0), this.textareaScrollPosition.left !== t && (this.textareaScrollPosition.left = t, this.textareaScrollPosition.dirty_left = !0);
-	}
-	reflectScrollPositionToTextarea() {
-		(this.textareaScrollPosition.dirty_top || this.textareaScrollPosition.dirty_left) && this.textarea && window.requestAnimationFrame(() => {
-			this.textarea.scrollTop = this.textareaScrollPosition.top, this.textarea.scrollLeft = this.textareaScrollPosition.left;
-		});
+		this.textareaScrollPositionState.updateTop(e), this.textareaScrollPositionState.updateLeft(t);
 	}
 	reflectedScrollPosition() {
-		this.textareaScrollPosition.dirty_top = !1, this.textareaScrollPosition.dirty_left = !1;
+		this.textareaScrollPositionState.completeTop(), this.textareaScrollPositionState.completeLeft();
 	}
 	toggleComment() {
 		let e = this.textarea.selectionStart, t = this.textarea.selectionEnd, n = this.textarea.value, r = [n.substring(0, e).lastIndexOf("\n")].reduce((e, t) => t === -1 ? e : t + 1, 0), i = [n.substring(0, t).lastIndexOf("\n"), n.indexOf("\n", t)].reduce((e, n) => n !== -1 && r < n && t - 1 <= n && n < e ? n : e, n.length), a = n.substring(r, i).split("\n"), o = a.reduce((e, t) => e || !t.trimStart().startsWith("//"), !1), s = a.map((e) => e.replace(/^(\s*)(.*)/, "$1").length).reduce((e, t, n) => n === 0 || t < e ? t : e, 0), c = e, l = t;
@@ -306,10 +516,10 @@ var s = class extends HTMLElement {
 		this.insertValue(a, n, i);
 	}
 	addSuggestionViewEvents() {
-		this.suggestionViewSelect.addEventListener("keydown", this.suggestionViewListenerKeydown), document.addEventListener("click", this.suggestionViewListenerClick);
+		this.suggestionViewSelect.addEventListener("keydown", this.suggestionViewListenerKeydown);
 	}
 	removeSuggestionViewEvents() {
-		this.suggestionViewSelect.removeEventListener("keydown", this.suggestionViewListenerKeydown), document.removeEventListener("click", this.suggestionViewListenerClick);
+		this.suggestionViewSelect.removeEventListener("keydown", this.suggestionViewListenerKeydown);
 	}
 	handleSuggestionViewKeyDown(e) {
 		if (!(e.defaultPrevented || e.repeat)) {
@@ -321,11 +531,8 @@ var s = class extends HTMLElement {
 			}
 		}
 	}
-	handleSuggestionViewClick(e) {
-		this.suggestionView.contains(e.target) || this.hiddenSuggestionView();
-	}
 	reflectToSuggestionView() {
-		if (this.textareaContent.dirty || this.suggestionViewState.dirty) {
+		if (this.textareaContentState.dirty || this.suggestionViewState.dirty) {
 			let e = this.highlightViewCode.querySelector("span.caret");
 			this.suggestionViewState.visible && e ? (this.suggestionViewSelect.innerHTML = this.suggestionViewState.content, this.suggestionView.style.visibility !== "visible" && (this.suggestionViewSelect.selectedIndex = -1, this.suggestionViewSelect.scrollTop = 0), this.suggestionView.style.top = e.offsetTop + e.offsetHeight - this.highlightView.scrollTop + "px", this.suggestionView.style.left = e.offsetLeft - this.highlightView.scrollLeft + "px", this.suggestionView.style.visibility = "visible") : this.suggestionView.style.visibility === "visible" && (this.suggestionView.style.visibility = "hidden");
 		}
@@ -342,6 +549,15 @@ var s = class extends HTMLElement {
 	}
 	getSelectSuggestionWord(e) {
 		return e ??= this.suggestionViewSelect.selectedIndex, 0 <= e && e < this.suggestionViewSelect.options.length ? this.suggestionViewSelect.options[e].value : null;
+	}
+	addDocumentEvents() {
+		document.addEventListener("click", this.documentListenerClick);
+	}
+	removeDocumentEvents() {
+		document.removeEventListener("click", this.documentListenerClick);
+	}
+	handleDocumentClick(e) {
+		this.headerViewTabSelect.contains(e.target) || this.hiddenHeaderViewTabSelect(), this.suggestionView.contains(e.target) || this.hiddenSuggestionView();
 	}
 	handleWorkerMessage(e) {
 		this.headerViewState.content !== e.data.headerViewHtml && (this.headerViewState.content = e.data.headerViewHtml, this.headerViewState.dirty = !0, this.requestTickAnimationFrame()), this.linenoViewState.content !== e.data.linenoViewHtml && (this.linenoViewState.content = e.data.linenoViewHtml, this.linenoViewState.dirty = !0, this.requestTickAnimationFrame()), this.highlightViewState.content !== e.data.highlightViewHtml && (this.highlightViewState.content = e.data.highlightViewHtml, this.highlightViewState.rows = e.data.highlightViewHtml.split("\n"), this.highlightViewState.dirty = !0, this.requestTickAnimationFrame()), this.suggestionViewState.content !== e.data.suggestionViewHtml && (this.suggestionViewState.content = e.data.suggestionViewHtml, this.suggestionViewState.visible = e.data.suggestionViewHtml.length !== 0, this.suggestionViewState.dirty = !0, this.requestTickAnimationFrame());
@@ -371,9 +587,8 @@ var s = class extends HTMLElement {
 		this.tickAnimationFrameID = 0, this.storeSelection(), this.storeScrollSize(), this.storeClientSize(), this.storeScrollPosition(), this.reflectToHeaderView(), this.reflectToLinenoView(), this.reflectToHighlightView(), this.reflectToSuggestionView(), this.reflectedSelection(), this.reflectedScrollSize(), this.reflectedClientSize(), this.reflectedScrollPosition();
 	}
 };
-//#endregion
-//#region src/index.ts
-customElements.define("yossq236-custom-editor-element", s), e.registerExtension({
+// src/index.ts
+customElements.define("yossq236-custom-editor-element", p), e.registerExtension({
 	name: "yossq236.TagPromptNode",
 	setup: async (e) => {
 		let t = document.createElement("link");
@@ -389,4 +604,3 @@ customElements.define("yossq236-custom-editor-element", s), e.registerExtension(
 		}) };
 	} })
 });
-//#endregion

@@ -23,19 +23,21 @@ yossq236-custom-editor-element {
     border: 0;
     padding: 2px; /* Spacing for focus-visible outline */
 
-    font-size: var(--comfy-textarea-font-size);
+    /* font-family: var(--font-mono); */
+    /* font-size: var(--comfy-textarea-font-size); */
+    
     line-height: normal;
 
     background: var(--comfy-input-bg);
     color: var(--input-text);
 
-    textarea,select {
+    textarea, select {
         outline: none;
     }
 }
 
 /* container focus-visible */
-.container:has(textarea:focus-visible,select:focus-visible) {
+.container:has(input:focus-visible,textarea:focus-visible,select:focus-visible) {
     outline: -webkit-focus-ring-color auto 1px;
 
     .lineno-view {
@@ -49,17 +51,45 @@ yossq236-custom-editor-element {
 .header-view {
     grid-area: head;
 
+    display: flex;
+    gap: 0.25em;
+
     /*width: grid - 1fr */
     height: auto;
 
-    select {
-        padding: 0.25em;
-
-        font-family: monospace;
+    input, select, button {
+        font-family: var(--font-mono);
         font-size: var(--comfy-textarea-font-size);
+
+        padding: 0.25em;
 
         background: var(--comfy-input-bg);
         color: var(--input-text);
+    }
+
+    > div {
+        position: relative;
+
+        border: 1px solid var(--border);
+
+        > input {
+            border: none;
+            outline: none;
+        }
+        > select {
+            position: absolute;
+
+            visibility: hidden;
+
+            left: 0;
+            top: 100%;
+            width: 100%;
+
+            z-index: 1;
+        }
+        > button {
+            border: none;
+        }
     }
 }
 
@@ -85,6 +115,16 @@ yossq236-custom-editor-element {
         /* height: script control - Proportional to textarea scrollHeight */
 
         margin: 0;
+
+        code {
+            font-family: var(--font-mono);
+            font-size: var(--comfy-textarea-font-size);
+
+            line-height: inherit;
+            letter-spacing: inherit;
+
+            color: inherit;
+        }
     }
 }
 
@@ -118,10 +158,16 @@ yossq236-custom-editor-element {
         overflow-x: auto;
         overflow-y: auto;
 
+        /* font-family: var(--font-mono); */
+        /* font-size: var(--comfy-textarea-font-size); */
+
+        line-height: normal;
+        letter-spacing: normal;
+
         white-space: nowrap;
 
-        background: transparent;
-        color: transparent;
+        background: transparent !important;
+        color: transparent !important;
 
         caret-color: rgb(from var(--comfy-input-bg) calc(255 - r) calc(255 - g) calc(255 - b));
     }
@@ -150,6 +196,16 @@ yossq236-custom-editor-element {
         /* height: script control - Proportional to textarea viewport height */
 
         margin: 0;
+
+        code {
+            font-family: var(--font-mono);
+            font-size: var(--comfy-textarea-font-size);
+
+            line-height: inherit;
+            letter-spacing: inherit;
+
+            color: inherit;
+        }
     }
 }
 
@@ -166,7 +222,7 @@ yossq236-custom-editor-element {
     visibility: hidden;
     
     select {
-        font-family: monospace;
+        font-family: var(--font-mono);
         font-size: var(--comfy-textarea-font-size);
 
         background: var(--comfy-input-bg);

@@ -20,9 +20,11 @@ class TagPromptNode(io.ComfyNode):
             obj = json.loads(text)
             if "text" in obj:
                 parse_text = obj["text"]
+            else:
+                parse_text = text
         except json.JSONDecodeError as e:
-            pass
-        return hash(parse_text)
+            parse_text = text
+        return repr(parse_text)
     
     @classmethod
     def execute(cls, text) -> io.NodeOutput:

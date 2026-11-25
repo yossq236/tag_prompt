@@ -4,7 +4,7 @@ export function isDelimiter(c: string): boolean {
     return (c === ' ') || (c === ',') || (c === '\n') || (ASCII_THRESHOLD <= c.charCodeAt(0));
 }
 
-export function el<T extends HTMLElement,TC extends HTMLElement>(tagName: string, className?: string | undefined, attributes?: Record<string,string> | undefined, children?: Array<TC> | undefined): T {
+export function el<T extends HTMLElement,TC extends HTMLElement | string>(tagName: string, className?: string | undefined, attributes?: Record<string,string> | undefined, children?: Array<TC> | undefined): T {
     const element = document.createElement(tagName) as T;
     if (className) {
         element.className = className;
@@ -15,7 +15,13 @@ export function el<T extends HTMLElement,TC extends HTMLElement>(tagName: string
         });
     }
     if (children) {
-        children.forEach(e => element.appendChild(e));
+        children.forEach(e => {
+            if (typeof e === 'string') {
+                element.appendChild(document.createTextNode(e));
+            } else {
+                element.appendChild(e);
+            }
+        });
     }
     return element;
 }
