@@ -91,6 +91,9 @@ yossq236-custom-editor-element {
             border: none;
         }
     }
+    > select {
+        border: 1px solid var(--border);
+    }
 }
 
 /* lineno view */
@@ -116,13 +119,10 @@ yossq236-custom-editor-element {
 
         margin: 0;
 
+        font-family: var(--font-mono) !important;
+        font-size: var(--comfy-textarea-font-size) !important;
+
         code {
-            font-family: var(--font-mono);
-            font-size: var(--comfy-textarea-font-size);
-
-            line-height: inherit;
-            letter-spacing: inherit;
-
             color: inherit;
         }
     }
@@ -161,9 +161,6 @@ yossq236-custom-editor-element {
         /* font-family: var(--font-mono); */
         /* font-size: var(--comfy-textarea-font-size); */
 
-        line-height: normal;
-        letter-spacing: normal;
-
         white-space: nowrap;
 
         background: transparent !important;
@@ -197,13 +194,10 @@ yossq236-custom-editor-element {
 
         margin: 0;
 
+        font-family: var(--font-mono) !important;
+        font-size: var(--comfy-textarea-font-size) !important;
+
         code {
-            font-family: var(--font-mono);
-            font-size: var(--comfy-textarea-font-size);
-
-            line-height: inherit;
-            letter-spacing: inherit;
-
             color: inherit;
         }
     }

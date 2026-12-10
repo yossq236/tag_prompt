@@ -1,13 +1,13 @@
 import { app as e } from "/scripts/app.js";
 // src/editorWorker.ts?sharedworker&url
 var t = "/extensions/tag_prompt/assets/editorWorker.js", n = {
-	container: "_container_jrges_13",
-	linenoView: "_lineno-view_jrges_85",
-	selected: "_selected_jrges_87",
-	headerView: "_header-view_jrges_101",
-	bodyContainer: "_body-container_jrges_263",
-	highlightView: "_highlight-view_jrges_353",
-	suggestionView: "_suggestion-view_jrges_425"
+	container: "_container_1dmdg_13",
+	linenoView: "_lineno-view_1dmdg_85",
+	selected: "_selected_1dmdg_87",
+	headerView: "_header-view_1dmdg_101",
+	bodyContainer: "_body-container_1dmdg_263",
+	highlightView: "_highlight-view_1dmdg_347",
+	suggestionView: "_suggestion-view_1dmdg_413"
 };
 // src/utils.ts
 function r(e) {
