@@ -384,14 +384,11 @@ export class Editor extends HTMLElement {
     // containor
     private container: HTMLElement | undefined;
     // header view
-    // private headerView: HTMLElement | undefined;
-    // private headerViewDiv1: HTMLElement | undefined;
     private headerViewTabInput: HTMLInputElement | undefined;
     private headerViewTabDropdown: HTMLButtonElement | undefined;
     private headerViewTabDropdownListenerClick: (event: MouseEvent) => void;
     private headerViewTabSelect: HTMLSelectElement | undefined;
     private headerViewTabSelectListenerChange: (event: Event) => void;
-    // private headerViewDiv2: HTMLElement | undefined;
     private headerViewTabAdd: HTMLButtonElement | undefined;
     private headerViewTabAddListenerClick: (event: MouseEvent) => void;
     private headerViewTabDel: HTMLButtonElement | undefined;
@@ -406,7 +403,6 @@ export class Editor extends HTMLElement {
     private linenoViewCode: HTMLElement | undefined;
     private linenoViewState: LinenoViewState;
     // body containor
-    // private bodyContainer: HTMLElement | undefined;
     // highlight view
     private highlightView: HTMLElement | undefined;
     private highlightViewPre: HTMLElement | undefined;
