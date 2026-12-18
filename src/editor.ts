@@ -48,10 +48,10 @@ class ContentState {
         this._dirty = false;
     }
 
-    update(newValue: string) {
+    update(newValue: string, dirty = true) {
         if (this._value !== newValue) {
             this._value = newValue;
-            this._dirty = true;
+            this._dirty = dirty;
         }
     }
 
@@ -143,6 +143,10 @@ class ScrollState {
             this._left = newLeft;
             this._dirtyLeft = true;
         }
+    }
+    reset() {
+        this._dirtyTop = true;
+        this._dirtyLeft = true;
     }
 
     complete() {
@@ -325,9 +329,28 @@ class TabState {
     }
 }
 
-interface HeaderViewState {
-    content: string;
-    dirty: boolean;
+class HeaderViewState {
+    _content: string;
+    _dirty: boolean;
+    constructor() {
+        this._content = '';
+        this._dirty = false;
+    }
+    update(newContent: string) {
+        if (this._content !== newContent) {
+            this._content = newContent;
+            this._dirty = true;
+        }
+    }
+    complete() {
+        this._dirty = false;
+    }
+    get content(): string {
+        return this._content;
+    }
+    get dirty(): boolean {
+        return this._dirty;
+    }
 }
 
 interface RowPosition {
@@ -361,14 +384,14 @@ export class Editor extends HTMLElement {
     // containor
     private container: HTMLElement | undefined;
     // header view
-    private headerView: HTMLElement | undefined;
-    private headerViewDiv1: HTMLElement | undefined;
+    // private headerView: HTMLElement | undefined;
+    // private headerViewDiv1: HTMLElement | undefined;
     private headerViewTabInput: HTMLInputElement | undefined;
     private headerViewTabDropdown: HTMLButtonElement | undefined;
     private headerViewTabDropdownListenerClick: (event: MouseEvent) => void;
     private headerViewTabSelect: HTMLSelectElement | undefined;
     private headerViewTabSelectListenerChange: (event: Event) => void;
-    private headerViewDiv2: HTMLElement | undefined;
+    // private headerViewDiv2: HTMLElement | undefined;
     private headerViewTabAdd: HTMLButtonElement | undefined;
     private headerViewTabAddListenerClick: (event: MouseEvent) => void;
     private headerViewTabDel: HTMLButtonElement | undefined;
@@ -383,7 +406,7 @@ export class Editor extends HTMLElement {
     private linenoViewCode: HTMLElement | undefined;
     private linenoViewState: LinenoViewState;
     // body containor
-    private bodyContainer: HTMLElement | undefined;
+    // private bodyContainer: HTMLElement | undefined;
     // highlight view
     private highlightView: HTMLElement | undefined;
     private highlightViewPre: HTMLElement | undefined;
@@ -413,6 +436,8 @@ export class Editor extends HTMLElement {
     private worker: SharedWorker | undefined;
     // tick animation frame
     private tickAnimationFrameID: number;
+    // created elements
+    private createdElements: boolean = false;
     // connected
     private connected: boolean = false;
 
@@ -428,7 +453,7 @@ export class Editor extends HTMLElement {
         this.headerViewTabDelListenerClick = e => this.handleHeaderViewTabDelClick(e);
         this.headerViewTabState = new TabState();
         this.headerViewListenerChange = e => this.handleHeaderViewChange(e);
-        this.headerViewState = {content: '', dirty: false};
+        this.headerViewState = new HeaderViewState();
         // initialize lineno view
         this.linenoViewState = {content: '', rows: new Array<RowPosition>, dirty: false};
         // initialize body container
@@ -453,6 +478,8 @@ export class Editor extends HTMLElement {
         this.documentListenerClick = e => this.handleDocumentClick(e);
         // initialize animation frame
         this.tickAnimationFrameID = 0;
+        // initialize created elemtnts
+        this.createdElements = false;
         // initialize connected
         this.connected = false;
     }
@@ -461,46 +488,53 @@ export class Editor extends HTMLElement {
 
     public connectedCallback() {
         // Implemented using Light DOM.
-        // create container
-        this.container = el('div', EditorStyles.container, undefined, [
-            // create header view
-            (this.headerView = el('div', EditorStyles.headerView, undefined, [
-                (this.headerViewDiv1 = el('div', undefined, undefined, [
-                    (this.headerViewTabInput = el('input', undefined, {'type': 'text'})),
-                    (this.headerViewTabDropdown = el('button', undefined, undefined, ['▼'])),
-                    (this.headerViewTabSelect = el('select', undefined, {'size': '5'})),
-                ])),
-                (this.headerViewDiv2 = el('div', undefined, undefined, [
-                    (this.headerViewTabAdd = el('button', undefined, undefined, ['＋'])),
-                    (this.headerViewTabDel = el('button', undefined, undefined, ['－'])),
-                ])),
-                (this.headerViewSelect = el('select')),
-            ])),
-            // create lineno view
-            (this.linenoView = el('div', EditorStyles.linenoView, undefined, [
-                (this.linenoViewPre = el('pre', undefined, undefined, [
-                    (this.linenoViewCode = el('code')),
-                ])),
-            ])),
-            // create body container
-            (this.bodyContainer = el('div', EditorStyles.bodyContainer, undefined, [
-                // create highlight view
-                (this.highlightView = el('div', EditorStyles.highlightView, undefined, [
-                    (this.highlightViewPre = el('pre', undefined, undefined, [
-                        (this.highlightViewCode = el('code')),
+        if (!this.createdElements) {
+            // create container
+            this.container = el('div', EditorStyles.container, undefined, [
+                // create header view
+                el('div', EditorStyles.headerView, undefined, [
+                    el('div', undefined, undefined, [
+                        (this.headerViewTabInput = el('input', undefined, {'type': 'text'})),
+                        (this.headerViewTabDropdown = el('button', undefined, undefined, ['▼'])),
+                        (this.headerViewTabSelect = el('select', undefined, {'size': '5'})),
+                    ]),
+                    el('div', undefined, undefined, [
+                        (this.headerViewTabAdd = el('button', undefined, undefined, ['＋'])),
+                        (this.headerViewTabDel = el('button', undefined, undefined, ['－'])),
+                    ]),
+                    (this.headerViewSelect = el('select')),
+                ]),
+                // create lineno view
+                (this.linenoView = el('div', EditorStyles.linenoView, undefined, [
+                    (this.linenoViewPre = el('pre', undefined, undefined, [
+                        (this.linenoViewCode = el('code')),
                     ])),
                 ])),
-                // create textarea
-                // - It seems data-capture-wheel="true" is required to capture wheel events in Node 2.0.
-                (this.textarea = el('textarea', 'comfy-multiline-input', {"autocapitalize": "off", "autocomplete": "off", "spellcheck": "false", "data-capture-wheel": "true"})),
-                // create suggestion view
-                (this.suggestionView = el('div', EditorStyles.suggestionView, undefined, [
-                    (this.suggestionViewSelect = el('select', undefined, {'size': MAX_SUGGESTION_VIEW_ROW.toString()})),
-                ])),
-            ])),
-        ]);
-        // mount container
-        this.appendChild(this.container);
+                // create body container
+                el('div', EditorStyles.bodyContainer, undefined, [
+                    // create highlight view
+                    (this.highlightView = el('div', EditorStyles.highlightView, undefined, [
+                        (this.highlightViewPre = el('pre', undefined, undefined, [
+                            (this.highlightViewCode = el('code')),
+                        ])),
+                    ])),
+                    // create textarea
+                    // - It seems data-capture-wheel="true" is required to capture wheel events in Node 2.0.
+                    (this.textarea = el('textarea', 'comfy-multiline-input', {"autocapitalize": "off", "autocomplete": "off", "spellcheck": "false", "data-capture-wheel": "true"})),
+                    // create suggestion view
+                    (this.suggestionView = el('div', EditorStyles.suggestionView, undefined, [
+                        (this.suggestionViewSelect = el('select', undefined, {'size': MAX_SUGGESTION_VIEW_ROW.toString()})),
+                    ])),
+                ]),
+            ]);
+            // mount container
+            this.appendChild(this.container);
+            // set created elements
+            this.createdElements = true;            
+        }
+        // initialize suggestion view
+        this.suggestionViewListenerKeydown = e => this.handleSuggestionViewKeyDown(e);
+        this.suggestionViewState = {content: '', visible: false, dirty: false};
         // start worker
         this.worker = new SharedWorker(EditorWorker);
         this.worker.port.onmessage = e => this.handleWorkerMessage(e);
@@ -516,12 +550,23 @@ export class Editor extends HTMLElement {
         this.addDocumentEvents();
         // set connected
         this.connected = true;
-        // reflect textarea
+        // reflect to textarea
         this.reflectToTextarea();
-        // this.reflectScrollPositionToTextarea();
     }
 
     public disconnectedCallback() {
+        // store current tab
+        var tabNo = this.headerViewTabState.current;
+        var tabName = (this.connected && this.headerViewTabInput) ? this.headerViewTabInput.value : this.headerViewTabState.name;
+        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaContentState.value;
+        var selectionStart = (this.connected && this.textarea) ? this.textarea.selectionStart : this.textareaSelectionStartState.position;
+        var selectionEnd = (this.connected && this.textarea) ? this.textarea.selectionEnd : this.textareaSelectionEndState.position;
+        var scrollTop = this.textareaScrollPositionState.top;
+        var scrollLeft = this.textareaScrollPositionState.left;
+        this.headerViewTabState.storeTab(tabNo, tabName, text, selectionStart, selectionEnd, scrollTop, scrollLeft);
+        this.textareaContentState.update(text, false);
+        // update scroll position when reconnected to the DOM
+        this.textareaScrollPositionState.reset();
         // set connected
         this.connected = false;
         // close worker
@@ -534,45 +579,22 @@ export class Editor extends HTMLElement {
         this.removeTextareaEvents();
         // remove event header view
         this.removeHeaderViewEvents();
-        // remove suggestion view
-        this.suggestionViewSelect!.parentElement?.removeChild(this.suggestionViewSelect!);
-        this.suggestionView!.parentElement?.removeChild(this.suggestionView!);
-        // remove textarea
-        this.textarea!.parentElement?.removeChild(this.textarea!);
-        // remove highlight view
-        this.highlightViewCode!.parentElement?.removeChild(this.highlightViewCode!);
-        this.highlightViewPre!.parentElement?.removeChild(this.highlightViewPre!);
-        this.highlightView!.parentElement?.removeChild(this.highlightView!);
-        // remove body container
-        this.bodyContainer!.parentElement?.removeChild(this.bodyContainer!);
-        // remove lineno view
-        this.linenoViewCode!.parentElement?.removeChild(this.linenoViewCode!);
-        this.linenoViewPre!.parentElement?.removeChild(this.linenoViewPre!);
-        this.linenoView!.parentElement?.removeChild(this.linenoView!);
-        // remove header view
-        this.headerViewTabInput!.parentElement?.removeChild(this.headerViewTabInput!);
-        this.headerViewTabDropdown!.parentElement?.removeChild(this.headerViewTabDropdown!);
-        this.headerViewTabSelect!.parentElement?.removeChild(this.headerViewTabSelect!);
-        this.headerViewTabAdd!.parentElement?.removeChild(this.headerViewTabAdd!);
-        this.headerViewTabDel!.parentElement?.removeChild(this.headerViewTabDel!);
-        this.headerViewSelect!.parentElement?.removeChild(this.headerViewSelect!);
-        this.headerViewDiv1!.parentElement?.removeChild(this.headerViewDiv1!);
-        this.headerViewDiv2!.parentElement?.removeChild(this.headerViewDiv2!);
-        this.headerView!.parentElement?.removeChild(this.headerView!);
-        // remove container
-        this.container!.parentElement?.removeChild(this.container!);
     }
 
     // property
 
     get state(): string {
-        var text = (this.textarea) ? this.textarea.value : this.textareaContentState.value;
-        var selectionStart = (this.textarea) ? this.textarea.selectionStart : this.textareaSelectionStartState.position;
-        var selectionEnd = (this.textarea) ? this.textarea.selectionEnd : this.textareaSelectionEndState.position;
+        // store current tab
+        var tabNo = this.headerViewTabState.current;
+        var tabName = (this.connected && this.headerViewTabInput) ? this.headerViewTabInput.value : this.headerViewTabState.name;
+        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaContentState.value;
+        var selectionStart = (this.connected && this.textarea) ? this.textarea.selectionStart : this.textareaSelectionStartState.position;
+        var selectionEnd = (this.connected && this.textarea) ? this.textarea.selectionEnd : this.textareaSelectionEndState.position;
         var scrollTop = this.textareaScrollPositionState.top;
         var scrollLeft = this.textareaScrollPositionState.left;
-        var current = this.headerViewTabState.current;
-        this.headerViewTabState.storeTab(current, this.headerViewTabState.name, text, selectionStart, selectionEnd, scrollTop, scrollLeft);
+        this.textareaContentState.update(text, false);
+        this.headerViewTabState.storeTab(tabNo, tabName, text, selectionStart, selectionEnd, scrollTop, scrollLeft);
+        // return state
         return JSON.stringify({
             text: text,
             selectionStart: selectionStart,
@@ -580,7 +602,7 @@ export class Editor extends HTMLElement {
             scrollTop: scrollTop,
             scrollLeft: scrollLeft,
             tabs: this.headerViewTabState.tabs,
-            current: current,
+            current: tabNo,
         });
     }
     set state(newValue: string) {
@@ -696,12 +718,12 @@ export class Editor extends HTMLElement {
     }
 
     private handleHeaderViewTabSelectChange(event: Event): void {
-        const nCur = this.headerViewTabState.current;
-        const nNew = this.headerViewTabSelect!.selectedIndex;
-        if (nCur !== nNew) {
+        const curTabNo = this.headerViewTabState.current;
+        const newTabNo = this.headerViewTabSelect!.selectedIndex;
+        if (curTabNo !== newTabNo) {
             // store current
             this.headerViewTabState.storeTab(
-                nCur,
+                curTabNo,
                 this.headerViewTabInput!.value,
                 this.textarea!.value,
                 this.textarea!.selectionStart,
@@ -709,7 +731,7 @@ export class Editor extends HTMLElement {
                 this.textareaScrollPositionState.top,
                 this.textareaScrollPositionState.left);
             // load new
-            var newTab = this.headerViewTabState.getTab(nNew);
+            var newTab = this.headerViewTabState.getTab(newTabNo);
             if (newTab) {
                 this.textareaContentState.update(newTab.text);
                 this.textareaSelectionStartState.update(getCursor(newTab.text, newTab.selectionStart));
@@ -717,7 +739,7 @@ export class Editor extends HTMLElement {
                 this.textareaScrollPositionState.update(newTab.scrollTop, newTab.scrollLeft);
                 this.reflectToTextarea();
             }
-            this.headerViewTabState.current = nNew;
+            this.headerViewTabState.current = newTabNo;
         }
         this.headerViewTabState.visible = false;
         this.requestTickAnimationFrame();
@@ -761,7 +783,7 @@ export class Editor extends HTMLElement {
             const selected = this.headerViewSelect!.selectedIndex;
             this.headerViewSelect!.innerHTML = this.headerViewState.content;
             this.headerViewSelect!.selectedIndex = selected;
-            this.headerViewState.dirty = false;
+            this.headerViewState.complete();
         }
     }
 
@@ -810,9 +832,7 @@ export class Editor extends HTMLElement {
 
     private reflectToHighlightView() {
         const scrollSizeState = new SizeState(this.textareaScrollSizeState.width, 0, this.textareaScrollSizeState.dirty);
-        // const scrollSizeState: SizeState = {width: this.textareaScrollSize.width, height: 0, dirty: this.textareaScrollSize.dirty};
         const scrollPositionState = new ScrollState(0, this.textareaScrollPositionState.left, false, this.textareaScrollPositionState.dirtyLeft);
-        // const scrollPositionState: ScrollState = {top: 0, left: this.textareaScrollPosition.left, dirty_top: false, dirty_left: this.textareaScrollPosition.dirty_left};
         if (this.highlightViewState.dirty || this.textareaClientSizeState.dirty || this.textareaScrollPositionState.dirtyTop) {
             const viewport_top = this.textareaScrollPositionState.top;
             const viewport_bottom = viewport_top + this.textareaClientSizeState.height;
@@ -831,12 +851,8 @@ export class Editor extends HTMLElement {
             }
             // update state scroll size height
             scrollSizeState.updateHeight(((row_end < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_end].bottom : 0) - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0), true);
-            // scrollSizeState.height = ((row_end < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_end].bottom : 0) - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0);
-            // scrollSizeState.dirty = true;
             // update state scroll position top
             scrollPositionState.updateTop(viewport_top - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0), true);
-            // scrollPositionState.top = viewport_top - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0);
-            // scrollPositionState.dirty_top = true;
             // update content
             if (this.highlightViewState.dirty) {
                 this.highlightViewCode!.innerHTML = this.highlightViewState.rows.slice(row_start, row_end + 1).join('\n');
@@ -939,111 +955,70 @@ export class Editor extends HTMLElement {
                 this.textarea.value = this.textareaContentState.value;
                 this.textarea.selectionStart = this.textareaSelectionStartState.position;
                 this.textarea.selectionEnd = this.textareaSelectionEndState.position;
-                this.textareaContentState.complete();
-                // this.textareaContent.dirty = false;
                 this.postWorkerUpdate();
             }
         }
         if (this.textareaScrollPositionState.dirtyTop || this.textareaScrollPositionState.dirtyLeft) {
             if (this.textarea) {
-                this.textarea!.scrollTop = this.textareaScrollPositionState.top;
-                this.textarea!.scrollLeft = this.textareaScrollPositionState.left;
+                this.textarea.scrollTop = this.textareaScrollPositionState.top;
+                this.textarea.scrollLeft = this.textareaScrollPositionState.left;
             }
         }
     }
 
-    // private reflectScrollPositionToTextarea() {
-    //     if (this.textareaScrollPositionState.dirtyTop || this.textareaScrollPositionState.dirtyLeft) {
-    //         if (this.textarea) {
-    //             // window.requestAnimationFrame(() => {
-    //                 this.textarea!.scrollTop = this.textareaScrollPositionState.top;
-    //                 this.textarea!.scrollLeft = this.textareaScrollPositionState.left;
-    //             // });
-    //         }
-    //     }
-    // }
+    private storeTextareaValue() {
+        this.textareaContentState.update(this.textarea!.value);
+    }
 
-    private storeSelection() {
+    private reflectedTextareaValue() {
+        this.textareaContentState.complete();
+    }
+
+    private storeTextareaSelection() {
         const start = this.textarea!.selectionStart;
         const end = this.textarea!.selectionEnd;
         const text = this.textarea!.value;
         const cursor_start = getCursor(text, start);
         const cursor_end = getCursor(text, end);
         this.textareaSelectionStartState.update(cursor_start);
-        // if (this.textareaSelectionStart.position !== cursor_start.position) {
-        //     this.textareaSelectionStart.position = cursor_start.position;
-        //     this.textareaSelectionStart.column = cursor_start.column;
-        //     this.textareaSelectionStart.row = cursor_start.row;
-        //     this.textareaSelectionStart.dirty = true;
-        // }
         this.textareaSelectionEndState.update(cursor_end);
-        // if (this.textareaSelectionEnd.position !== cursor_end.position) {
-        //     this.textareaSelectionEnd.position = cursor_end.position;
-        //     this.textareaSelectionEnd.column = cursor_end.column;
-        //     this.textareaSelectionEnd.row = cursor_end.row;
-        //     this.textareaSelectionEnd.dirty = true;
-        // }
     }
 
-    private reflectedSelection() {
+    private reflectedTextareaSelection() {
         this.textareaSelectionStartState.complete();
-        // this.textareaSelectionStart.dirty = false;
         this.textareaSelectionEndState.complete();
-        // this.textareaSelectionEnd.dirty = false;
     }
 
-    private storeScrollSize() {
+    private storeTextareaScrollSize() {
         const width = this.textarea!.scrollWidth;
         const height = this.textarea!.scrollHeight;
         this.textareaScrollSizeState.update(width, height);
-        // if (this.textareaScrollSize.width !== width || this.textareaScrollSize.height !== height) {
-        //     this.textareaScrollSize.width = width;
-        //     this.textareaScrollSize.height = height;
-        //     this.textareaScrollSize.dirty = true;
-        // }
     }
 
-    private reflectedScrollSize() {
+    private reflectedTextareaScrollSize() {
         this.textareaScrollSizeState.complete();
-        // this.textareaScrollSize.dirty = false;
     }
 
-    private storeClientSize() {
+    private storeTextareaClientSize() {
         const width = this.textarea!.clientWidth;
         const height = this.textarea!.clientHeight;
         this.textareaClientSizeState.update(width, height);
-        // if (this.textareaClientSize.width !== width || this.textareaClientSize.height !== height) {
-        //     this.textareaClientSize.width = width;
-        //     this.textareaClientSize.height = height;
-        //     this.textareaClientSize.dirty = true;
-        // }
     }
 
-    private reflectedClientSize() {
+    private reflectedTextareaClientSize() {
         this.textareaClientSizeState.complete();
-        // this.textareaClientSize.dirty = false;
     }
 
-    private storeScrollPosition() {
+    private storeTextareaScrollPosition() {
         const top = this.textarea!.scrollTop;
         const left = this.textarea!.scrollLeft;
         this.textareaScrollPositionState.updateTop(top);
-        // if (this.textareaScrollPosition.top !== top) {
-        //     this.textareaScrollPosition.top = top;
-        //     this.textareaScrollPosition.dirty_top = true;
-        // }
         this.textareaScrollPositionState.updateLeft(left);
-        // if (this.textareaScrollPosition.left !== left) {
-        //     this.textareaScrollPosition.left = left;
-        //     this.textareaScrollPosition.dirty_left = true;
-        // }
     }
 
-    private reflectedScrollPosition() {
+    private reflectedTextareaScrollPosition() {
         this.textareaScrollPositionState.completeTop();
-        // this.textareaScrollPosition.dirty_top = false;
         this.textareaScrollPositionState.completeLeft();
-        // this.textareaScrollPosition.dirty_left = false;
     }
 
     private toggleComment() {
@@ -1219,8 +1194,7 @@ export class Editor extends HTMLElement {
     private handleWorkerMessage(event: MessageEvent<any>):any {
         // header view
         if (this.headerViewState.content !== event.data.headerViewHtml) {
-            this.headerViewState.content = event.data.headerViewHtml;
-            this.headerViewState.dirty = true;
+            this.headerViewState.update(event.data.headerViewHtml);
             this.requestTickAnimationFrame();
         }
         // lineno view
@@ -1282,10 +1256,11 @@ export class Editor extends HTMLElement {
     private handleTickAnimationFrame(_time: DOMHighResTimeStamp): void {
         this.tickAnimationFrameID = 0;
         // textarea
-        this.storeSelection();
-        this.storeScrollSize();
-        this.storeClientSize();
-        this.storeScrollPosition();
+        this.storeTextareaValue();
+        this.storeTextareaSelection();
+        this.storeTextareaScrollSize();
+        this.storeTextareaClientSize();
+        this.storeTextareaScrollPosition();
         // header view
         this.reflectToHeaderView();
         // lineno view
@@ -1295,10 +1270,11 @@ export class Editor extends HTMLElement {
         // suggestion view
         this.reflectToSuggestionView();
         // end
-        this.reflectedSelection();
-        this.reflectedScrollSize();
-        this.reflectedClientSize();
-        this.reflectedScrollPosition();
+        this.reflectedTextareaValue();
+        this.reflectedTextareaSelection();
+        this.reflectedTextareaScrollSize();
+        this.reflectedTextareaClientSize();
+        this.reflectedTextareaScrollPosition();
     }
 }
 

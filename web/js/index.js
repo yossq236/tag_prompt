@@ -42,8 +42,8 @@ var c = class {
 	constructor() {
 		this._value = "", this._dirty = !1;
 	}
-	update(e) {
-		this._value !== e && (this._value = e, this._dirty = !0);
+	update(e, t = !0) {
+		this._value !== e && (this._value = e, this._dirty = t);
 	}
 	complete() {
 		this._dirty = !1;
@@ -98,6 +98,9 @@ var c = class {
 	}
 	updateLeft(e, t = !1) {
 		(this._left !== e || t) && (this._left = e, this._dirtyLeft = !0);
+	}
+	reset() {
+		this._dirtyTop = !0, this._dirtyLeft = !0;
 	}
 	complete() {
 		this.completeTop(), this.completeLeft();
@@ -216,16 +219,31 @@ var c = class {
 	get tabs() {
 		return this._tabs;
 	}
-}, p = class extends HTMLElement {
+}, p = class {
+	_content;
+	_dirty;
+	constructor() {
+		this._content = "", this._dirty = !1;
+	}
+	update(e) {
+		this._content !== e && (this._content = e, this._dirty = !0);
+	}
+	complete() {
+		this._dirty = !1;
+	}
+	get content() {
+		return this._content;
+	}
+	get dirty() {
+		return this._dirty;
+	}
+}, m = class extends HTMLElement {
 	container;
-	headerView;
-	headerViewDiv1;
 	headerViewTabInput;
 	headerViewTabDropdown;
 	headerViewTabDropdownListenerClick;
 	headerViewTabSelect;
 	headerViewTabSelectListenerChange;
-	headerViewDiv2;
 	headerViewTabAdd;
 	headerViewTabAddListenerClick;
 	headerViewTabDel;
@@ -238,7 +256,6 @@ var c = class {
 	linenoViewPre;
 	linenoViewCode;
 	linenoViewState;
-	bodyContainer;
 	highlightView;
 	highlightViewPre;
 	highlightViewCode;
@@ -262,12 +279,10 @@ var c = class {
 	documentListenerClick;
 	worker;
 	tickAnimationFrameID;
+	createdElements = !1;
 	connected = !1;
 	constructor() {
-		super(), this.headerViewTabDropdownListenerClick = (e) => this.handleHeaderViewTabDropdownClick(e), this.headerViewTabSelectListenerChange = (e) => this.handleHeaderViewTabSelectChange(e), this.headerViewTabAddListenerClick = (e) => this.handleHeaderViewTabAddClick(e), this.headerViewTabDelListenerClick = (e) => this.handleHeaderViewTabDelClick(e), this.headerViewTabState = new f(), this.headerViewListenerChange = (e) => this.handleHeaderViewChange(e), this.headerViewState = {
-			content: "",
-			dirty: !1
-		}, this.linenoViewState = {
+		super(), this.headerViewTabDropdownListenerClick = (e) => this.handleHeaderViewTabDropdownClick(e), this.headerViewTabSelectListenerChange = (e) => this.handleHeaderViewTabSelectChange(e), this.headerViewTabAddListenerClick = (e) => this.handleHeaderViewTabAddClick(e), this.headerViewTabDelListenerClick = (e) => this.handleHeaderViewTabDelClick(e), this.headerViewTabState = new f(), this.headerViewListenerChange = (e) => this.handleHeaderViewChange(e), this.headerViewState = new p(), this.linenoViewState = {
 			content: "",
 			rows: [],
 			dirty: !1
@@ -283,21 +298,21 @@ var c = class {
 			content: "",
 			visible: !1,
 			dirty: !1
-		}, this.documentListenerClick = (e) => this.handleDocumentClick(e), this.tickAnimationFrameID = 0, this.connected = !1;
+		}, this.documentListenerClick = (e) => this.handleDocumentClick(e), this.tickAnimationFrameID = 0, this.createdElements = !1, this.connected = !1;
 	}
 	connectedCallback() {
-		this.container = i("div", n.container, void 0, [
-			this.headerView = i("div", n.headerView, void 0, [
-				this.headerViewDiv1 = i("div", void 0, void 0, [
+		this.createdElements ||= (this.container = i("div", n.container, void 0, [
+			i("div", n.headerView, void 0, [
+				i("div", void 0, void 0, [
 					this.headerViewTabInput = i("input", void 0, { type: "text" }),
 					this.headerViewTabDropdown = i("button", void 0, void 0, ["▼"]),
 					this.headerViewTabSelect = i("select", void 0, { size: "5" })
 				]),
-				this.headerViewDiv2 = i("div", void 0, void 0, [this.headerViewTabAdd = i("button", void 0, void 0, ["＋"]), this.headerViewTabDel = i("button", void 0, void 0, ["－"])]),
+				i("div", void 0, void 0, [this.headerViewTabAdd = i("button", void 0, void 0, ["＋"]), this.headerViewTabDel = i("button", void 0, void 0, ["－"])]),
 				this.headerViewSelect = i("select")
 			]),
 			this.linenoView = i("div", n.linenoView, void 0, [this.linenoViewPre = i("pre", void 0, void 0, [this.linenoViewCode = i("code")])]),
-			this.bodyContainer = i("div", n.bodyContainer, void 0, [
+			i("div", n.bodyContainer, void 0, [
 				this.highlightView = i("div", n.highlightView, void 0, [this.highlightViewPre = i("pre", void 0, void 0, [this.highlightViewCode = i("code")])]),
 				this.textarea = i("textarea", "comfy-multiline-input", {
 					autocapitalize: "off",
@@ -307,21 +322,26 @@ var c = class {
 				}),
 				this.suggestionView = i("div", n.suggestionView, void 0, [this.suggestionViewSelect = i("select", void 0, { size: "10" })])
 			])
-		]), this.appendChild(this.container), this.worker = new SharedWorker(t), this.worker.port.onmessage = (e) => this.handleWorkerMessage(e), this.tickAnimationFrameID = 0, this.addHeaderViewEvents(), this.addTextareaEvents(), this.addSuggestionViewEvents(), this.addDocumentEvents(), this.connected = !0, this.reflectToTextarea();
+		]), this.appendChild(this.container), !0), this.suggestionViewListenerKeydown = (e) => this.handleSuggestionViewKeyDown(e), this.suggestionViewState = {
+			content: "",
+			visible: !1,
+			dirty: !1
+		}, this.worker = new SharedWorker(t), this.worker.port.onmessage = (e) => this.handleWorkerMessage(e), this.tickAnimationFrameID = 0, this.addHeaderViewEvents(), this.addTextareaEvents(), this.addSuggestionViewEvents(), this.addDocumentEvents(), this.connected = !0, this.reflectToTextarea();
 	}
 	disconnectedCallback() {
-		this.connected = !1, this.worker?.port.close(), this.removeDocumentEvents(), this.removeSuggestionViewEvents(), this.removeTextareaEvents(), this.removeHeaderViewEvents(), this.suggestionViewSelect.parentElement?.removeChild(this.suggestionViewSelect), this.suggestionView.parentElement?.removeChild(this.suggestionView), this.textarea.parentElement?.removeChild(this.textarea), this.highlightViewCode.parentElement?.removeChild(this.highlightViewCode), this.highlightViewPre.parentElement?.removeChild(this.highlightViewPre), this.highlightView.parentElement?.removeChild(this.highlightView), this.bodyContainer.parentElement?.removeChild(this.bodyContainer), this.linenoViewCode.parentElement?.removeChild(this.linenoViewCode), this.linenoViewPre.parentElement?.removeChild(this.linenoViewPre), this.linenoView.parentElement?.removeChild(this.linenoView), this.headerViewTabInput.parentElement?.removeChild(this.headerViewTabInput), this.headerViewTabDropdown.parentElement?.removeChild(this.headerViewTabDropdown), this.headerViewTabSelect.parentElement?.removeChild(this.headerViewTabSelect), this.headerViewTabAdd.parentElement?.removeChild(this.headerViewTabAdd), this.headerViewTabDel.parentElement?.removeChild(this.headerViewTabDel), this.headerViewSelect.parentElement?.removeChild(this.headerViewSelect), this.headerViewDiv1.parentElement?.removeChild(this.headerViewDiv1), this.headerViewDiv2.parentElement?.removeChild(this.headerViewDiv2), this.headerView.parentElement?.removeChild(this.headerView), this.container.parentElement?.removeChild(this.container);
+		var e = this.headerViewTabState.current, t = this.connected && this.headerViewTabInput ? this.headerViewTabInput.value : this.headerViewTabState.name, n = this.connected && this.textarea ? this.textarea.value : this.textareaContentState.value, r = this.connected && this.textarea ? this.textarea.selectionStart : this.textareaSelectionStartState.position, i = this.connected && this.textarea ? this.textarea.selectionEnd : this.textareaSelectionEndState.position, a = this.textareaScrollPositionState.top, o = this.textareaScrollPositionState.left;
+		this.headerViewTabState.storeTab(e, t, n, r, i, a, o), this.textareaContentState.update(n, !1), this.textareaScrollPositionState.reset(), this.connected = !1, this.worker?.port.close(), this.removeDocumentEvents(), this.removeSuggestionViewEvents(), this.removeTextareaEvents(), this.removeHeaderViewEvents();
 	}
 	get state() {
-		var e = this.textarea ? this.textarea.value : this.textareaContentState.value, t = this.textarea ? this.textarea.selectionStart : this.textareaSelectionStartState.position, n = this.textarea ? this.textarea.selectionEnd : this.textareaSelectionEndState.position, r = this.textareaScrollPositionState.top, i = this.textareaScrollPositionState.left, a = this.headerViewTabState.current;
-		return this.headerViewTabState.storeTab(a, this.headerViewTabState.name, e, t, n, r, i), JSON.stringify({
-			text: e,
-			selectionStart: t,
-			selectionEnd: n,
-			scrollTop: r,
-			scrollLeft: i,
+		var e = this.headerViewTabState.current, t = this.connected && this.headerViewTabInput ? this.headerViewTabInput.value : this.headerViewTabState.name, n = this.connected && this.textarea ? this.textarea.value : this.textareaContentState.value, r = this.connected && this.textarea ? this.textarea.selectionStart : this.textareaSelectionStartState.position, i = this.connected && this.textarea ? this.textarea.selectionEnd : this.textareaSelectionEndState.position, a = this.textareaScrollPositionState.top, o = this.textareaScrollPositionState.left;
+		return this.textareaContentState.update(n, !1), this.headerViewTabState.storeTab(e, t, n, r, i, a, o), JSON.stringify({
+			text: n,
+			selectionStart: r,
+			selectionEnd: i,
+			scrollTop: a,
+			scrollLeft: o,
 			tabs: this.headerViewTabState.tabs,
-			current: a
+			current: e
 		});
 	}
 	set state(e) {
@@ -397,7 +417,7 @@ var c = class {
 	reflectToHeaderView() {
 		if (this.headerViewTabState.dirty && (this.headerViewTabInput.value = this.headerViewTabState.name, this.headerViewTabState.visible ? (this.headerViewTabSelect.innerHTML = this.headerViewTabState.content, this.headerViewTabSelect.style.visibility = "visible") : this.headerViewTabSelect.style.visibility !== "hidden" && (this.headerViewTabSelect.style.visibility = "hidden"), this.headerViewTabState.complete()), this.headerViewState.dirty) {
 			let e = this.headerViewSelect.selectedIndex;
-			this.headerViewSelect.innerHTML = this.headerViewState.content, this.headerViewSelect.selectedIndex = e, this.headerViewState.dirty = !1;
+			this.headerViewSelect.innerHTML = this.headerViewState.content, this.headerViewSelect.selectedIndex = e, this.headerViewState.complete();
 		}
 	}
 	reflectToLinenoView() {
@@ -461,34 +481,40 @@ var c = class {
 		this.requestTickAnimationFrame();
 	}
 	reflectToTextarea() {
-		this.textareaContentState.dirty && this.textarea && (this.textarea.value = this.textareaContentState.value, this.textarea.selectionStart = this.textareaSelectionStartState.position, this.textarea.selectionEnd = this.textareaSelectionEndState.position, this.textareaContentState.complete(), this.postWorkerUpdate()), (this.textareaScrollPositionState.dirtyTop || this.textareaScrollPositionState.dirtyLeft) && this.textarea && (this.textarea.scrollTop = this.textareaScrollPositionState.top, this.textarea.scrollLeft = this.textareaScrollPositionState.left);
+		this.textareaContentState.dirty && this.textarea && (this.textarea.value = this.textareaContentState.value, this.textarea.selectionStart = this.textareaSelectionStartState.position, this.textarea.selectionEnd = this.textareaSelectionEndState.position, this.postWorkerUpdate()), (this.textareaScrollPositionState.dirtyTop || this.textareaScrollPositionState.dirtyLeft) && this.textarea && (this.textarea.scrollTop = this.textareaScrollPositionState.top, this.textarea.scrollLeft = this.textareaScrollPositionState.left);
 	}
-	storeSelection() {
+	storeTextareaValue() {
+		this.textareaContentState.update(this.textarea.value);
+	}
+	reflectedTextareaValue() {
+		this.textareaContentState.complete();
+	}
+	storeTextareaSelection() {
 		let e = this.textarea.selectionStart, t = this.textarea.selectionEnd, n = this.textarea.value, r = a(n, e), i = a(n, t);
 		this.textareaSelectionStartState.update(r), this.textareaSelectionEndState.update(i);
 	}
-	reflectedSelection() {
+	reflectedTextareaSelection() {
 		this.textareaSelectionStartState.complete(), this.textareaSelectionEndState.complete();
 	}
-	storeScrollSize() {
+	storeTextareaScrollSize() {
 		let e = this.textarea.scrollWidth, t = this.textarea.scrollHeight;
 		this.textareaScrollSizeState.update(e, t);
 	}
-	reflectedScrollSize() {
+	reflectedTextareaScrollSize() {
 		this.textareaScrollSizeState.complete();
 	}
-	storeClientSize() {
+	storeTextareaClientSize() {
 		let e = this.textarea.clientWidth, t = this.textarea.clientHeight;
 		this.textareaClientSizeState.update(e, t);
 	}
-	reflectedClientSize() {
+	reflectedTextareaClientSize() {
 		this.textareaClientSizeState.complete();
 	}
-	storeScrollPosition() {
+	storeTextareaScrollPosition() {
 		let e = this.textarea.scrollTop, t = this.textarea.scrollLeft;
 		this.textareaScrollPositionState.updateTop(e), this.textareaScrollPositionState.updateLeft(t);
 	}
-	reflectedScrollPosition() {
+	reflectedTextareaScrollPosition() {
 		this.textareaScrollPositionState.completeTop(), this.textareaScrollPositionState.completeLeft();
 	}
 	toggleComment() {
@@ -560,7 +586,7 @@ var c = class {
 		this.headerViewTabSelect.contains(e.target) || this.hiddenHeaderViewTabSelect(), this.suggestionView.contains(e.target) || this.hiddenSuggestionView();
 	}
 	handleWorkerMessage(e) {
-		this.headerViewState.content !== e.data.headerViewHtml && (this.headerViewState.content = e.data.headerViewHtml, this.headerViewState.dirty = !0, this.requestTickAnimationFrame()), this.linenoViewState.content !== e.data.linenoViewHtml && (this.linenoViewState.content = e.data.linenoViewHtml, this.linenoViewState.dirty = !0, this.requestTickAnimationFrame()), this.highlightViewState.content !== e.data.highlightViewHtml && (this.highlightViewState.content = e.data.highlightViewHtml, this.highlightViewState.rows = e.data.highlightViewHtml.split("\n"), this.highlightViewState.dirty = !0, this.requestTickAnimationFrame()), this.suggestionViewState.content !== e.data.suggestionViewHtml && (this.suggestionViewState.content = e.data.suggestionViewHtml, this.suggestionViewState.visible = e.data.suggestionViewHtml.length !== 0, this.suggestionViewState.dirty = !0, this.requestTickAnimationFrame());
+		this.headerViewState.content !== e.data.headerViewHtml && (this.headerViewState.update(e.data.headerViewHtml), this.requestTickAnimationFrame()), this.linenoViewState.content !== e.data.linenoViewHtml && (this.linenoViewState.content = e.data.linenoViewHtml, this.linenoViewState.dirty = !0, this.requestTickAnimationFrame()), this.highlightViewState.content !== e.data.highlightViewHtml && (this.highlightViewState.content = e.data.highlightViewHtml, this.highlightViewState.rows = e.data.highlightViewHtml.split("\n"), this.highlightViewState.dirty = !0, this.requestTickAnimationFrame()), this.suggestionViewState.content !== e.data.suggestionViewHtml && (this.suggestionViewState.content = e.data.suggestionViewHtml, this.suggestionViewState.visible = e.data.suggestionViewHtml.length !== 0, this.suggestionViewState.dirty = !0, this.requestTickAnimationFrame());
 	}
 	postWorkerInput() {
 		let e = this.textarea.selectionStart, t = this.textarea.selectionEnd, n = this.textarea.value;
@@ -584,11 +610,11 @@ var c = class {
 		this.tickAnimationFrameID !== 0 && (window.cancelAnimationFrame(this.tickAnimationFrameID), this.tickAnimationFrameID = 0), this.tickAnimationFrameID = window.requestAnimationFrame((e) => this.handleTickAnimationFrame(e));
 	}
 	handleTickAnimationFrame(e) {
-		this.tickAnimationFrameID = 0, this.storeSelection(), this.storeScrollSize(), this.storeClientSize(), this.storeScrollPosition(), this.reflectToHeaderView(), this.reflectToLinenoView(), this.reflectToHighlightView(), this.reflectToSuggestionView(), this.reflectedSelection(), this.reflectedScrollSize(), this.reflectedClientSize(), this.reflectedScrollPosition();
+		this.tickAnimationFrameID = 0, this.storeTextareaValue(), this.storeTextareaSelection(), this.storeTextareaScrollSize(), this.storeTextareaClientSize(), this.storeTextareaScrollPosition(), this.reflectToHeaderView(), this.reflectToLinenoView(), this.reflectToHighlightView(), this.reflectToSuggestionView(), this.reflectedTextareaValue(), this.reflectedTextareaSelection(), this.reflectedTextareaScrollSize(), this.reflectedTextareaClientSize(), this.reflectedTextareaScrollPosition();
 	}
 };
 // src/index.ts
-customElements.define("yossq236-custom-editor-element", p), e.registerExtension({
+customElements.define("yossq236-custom-editor-element", m), e.registerExtension({
 	name: "yossq236.TagPromptNode",
 	setup: async (e) => {
 		let t = document.createElement("link");

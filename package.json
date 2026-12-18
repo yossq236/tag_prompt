@@ -6,8 +6,8 @@
     "preview": "vite preview"
   },
   "devDependencies": {
-    "@comfyorg/comfyui-frontend-types": "^1.47.12",
+    "@comfyorg/comfyui-frontend-types": "^1.62.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.2"
   }
 }
