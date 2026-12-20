@@ -39,27 +39,23 @@ function isValidEditorStateV2(obj: unknown): obj is EditorStateV2 {
     return (obj !== null) && (typeof obj === 'object') && ('text' in obj) && ('selectionStart' in obj) && ('selectionEnd' in obj) && ('scrollTop' in obj) && ('scrollLeft' in obj) && ('tabs' in obj);
 }
 
-class ContentState {
-    _value: string;
+class BaseState<T> {
+    _value: T;
     _dirty: boolean;
-
-    constructor() {
-        this._value = '';
-        this._dirty = false;
+    constructor(value: T, dirty = false) {
+        this._value = value;
+        this._dirty = dirty;
     }
-
-    update(newValue: string, dirty = true) {
-        if (this._value !== newValue) {
+    update(newValue: T, dirty = true, force = false) {
+        if (this._value !== newValue || force) {
             this._value = newValue;
             this._dirty = dirty;
         }
     }
-
     complete() {
         this._dirty = false;
     }
-
-    get value(): string {
+    get value(): T {
         return this._value;
     }
     get dirty(): boolean {
@@ -67,110 +63,86 @@ class ContentState {
     }
 }
 
-class SizeState {
-    _width: number;
-    _height: number;
-    _dirty: boolean;
-
-    constructor(width: number = 0, height: number = 0, dirty: boolean = false) {
-        this._width = width;
-        this._height = height;
-        this._dirty = dirty;
-    }
-
-    update(newWidth: number, newHeight: number) {
-        if (this._width !== newWidth || this._height !== newHeight) {
-            this._width = newWidth;
-            this._height = newHeight;
-            this._dirty = true;
-        }
-    }
-
-    updateWidth(newWidth: number, dirty: boolean = false) {
-        if (this._width !== newWidth || dirty) {
-            this._width = newWidth;
-            this._dirty = true;
-        }
-    }
-
-    updateHeight(newHeight: number, dirty: boolean = false) {
-        if (this._height !== newHeight || dirty) {
-            this._height = newHeight;
-            this._dirty = true;
-        }
-    }
-
-    complete() {
-        this._dirty = false;
-    }
-
-    get width(): number {
-        return this._width;
-    }
-    get height(): number {
-        return this._height;
-    }
-    get dirty(): boolean {
-        return this._dirty;
+class ValueState extends BaseState<string> {
+    constructor() {
+        super('');
     }
 }
 
-class ScrollState {
-    _top: number;
-    _left: number;
-    _dirtyTop: boolean;
-    _dirtyLeft: boolean;
+class SizeState {
+    _width: BaseState<number>;
+    _height: BaseState<number>;
+    constructor(width: number = 0, height: number = 0, dirty: boolean = false) {
+        this._width = new BaseState<number>(width, dirty);
+        this._height = new BaseState<number>(height, dirty);
+    }
+    update(newWidth: number, newHeight: number) {
+        this._width.update(newWidth);
+        this._height.update(newHeight);
+    }
+    updateWidth(newWidth: number, dirty: boolean = false) {
+        this._width.update(newWidth, dirty);
+    }
+    updateHeight(newHeight: number, dirty: boolean = false) {
+        this._height.update(newHeight, dirty);
+    }
+    complete() {
+        this._width.complete();
+        this._height.complete();
+    }
+    get width(): number {
+        return this._width.value;
+    }
+    get height(): number {
+        return this._height.value;
+    }
+    get dirty(): boolean {
+        return this._width.dirty || this._height.dirty;
+    }
+}
 
+class ScrollPositionState {
+    _top: BaseState<number>;
+    _left: BaseState<number>;
     constructor(top: number = 0, left: number = 0, dirtyTop: boolean = false, dirtyLeft: boolean = false) {
-        this._top = top;
-        this._left = left;
-        this._dirtyTop = dirtyTop;
-        this._dirtyLeft = dirtyLeft;
+        this._top = new BaseState<number>(top, dirtyTop);
+        this._left = new BaseState<number>(left, dirtyLeft);
     }
-
-    update(newTop: number, newLeft: number, dirty: boolean = false) {
-        this.updateTop(newTop, dirty);
-        this.updateLeft(newLeft, dirty);
+    update(newTop: number, newLeft: number, force: boolean = false) {
+        this.updateTop(newTop, force);
+        this.updateLeft(newLeft, force);
     }
-    updateTop(newTop: number, dirty: boolean = false) {
-        if (this._top !== newTop || dirty) {
-            this._top = newTop;
-            this._dirtyTop = true;
-        }
+    updateTop(newTop: number, force: boolean = false) {
+        this._top.update(newTop, true, force);
     }
-    updateLeft(newLeft: number, dirty: boolean = false) {
-        if (this._left !== newLeft || dirty) {
-            this._left = newLeft;
-            this._dirtyLeft = true;
-        }
+    updateLeft(newLeft: number, force: boolean = false) {
+        this._left.update(newLeft, true, force);
     }
     reset() {
-        this._dirtyTop = true;
-        this._dirtyLeft = true;
+        this._top._dirty = true;
+        this._left._dirty = true;
     }
-
     complete() {
         this.completeTop();
         this.completeLeft();
     }
     completeTop() {
-        this._dirtyTop = false;
+        this._top.complete();
     }
     completeLeft() {
-        this._dirtyLeft = false;
+        this._left.complete();
     }
-
     get top(): number {
-        return this._top;
+        return this._top.value;
     }
     get left(): number {
-        return this._left;
+        return this._left.value;
     }
     get dirtyTop(): boolean {
-        return this._dirtyTop;
+        return this._top.dirty;
     }
     get dirtyLeft(): boolean {
-        return this._dirtyLeft;
+        return this._left.dirty;
     }
 }
 
@@ -179,25 +151,21 @@ class SelectionState {
     _column: number;
     _row: number;
     _dirty: boolean;
-
     constructor() {
         this._position = 0;
         this._column = 0;
         this._row = 0;
         this._dirty = false;
     }
-
     update(cursor: Cursor) {
         this._dirty = this._position !== cursor.position;
         this._position = cursor.position;
         this._column = cursor.column;
         this._row = cursor.row;
     }
-
     complete() {
         this._dirty = false;
     }
-
     get position(): number {
         return this._position;
     }
@@ -212,6 +180,41 @@ class SelectionState {
     }
 }
 
+// class TextareaState {
+//     _value: BaseState<string>;
+//     _selectionStart: SelectionState;
+//     _selectionEnd: SelectionState;
+//     _scrollSize: SizeState;
+//     _clientSize: SizeState;
+//     _scrollPosition: ScrollPositionState;
+//     constructor() {
+//         this._value = new BaseState<string>('');
+//         this._selectionStart = new SelectionState();
+//         this._selectionEnd = new SelectionState();
+//         this._scrollSize = new SizeState();
+//         this._clientSize = new SizeState();
+//         this._scrollPosition = new ScrollPositionState();
+//     }
+//     get value(): BaseState<string> {
+//         return this._value;
+//     }
+//     get selectionStart(): SelectionState {
+//         return this._selectionStart;
+//     }
+//     get selectionEnd(): SelectionState {
+//         return this._selectionEnd;
+//     }
+//     get scrollSize(): SizeState {
+//         return this._scrollSize;
+//     }
+//     get clientSize(): SizeState {
+//         return this._clientSize;
+//     }
+//     get scrollPosition(): ScrollPositionState {
+//         return this._scrollPosition;
+//     }
+// }
+
 interface TabData {
     name: string;
     text: string;
@@ -225,8 +228,8 @@ class TabState {
     _tabs: Array<TabData>;
     _current: number;
     _visible: boolean;
-    _dirty: boolean;
-
+    _dirtyName: boolean;
+    _dirtyVisible: boolean;
     constructor() {
         this._tabs = new Array<TabData>({
             name: '--- default ---',
@@ -238,31 +241,73 @@ class TabState {
         });
         this._current = 0;
         this._visible = false;
-        this._dirty = true;
+        this._dirtyName = false;
+        this._dirtyVisible = false;
     }
-
     update(tabs: Array<TabData>, current: number) {
         this._tabs = tabs;
         this._current = current;
-        this._dirty = true;
+        this._dirtyName = true;
     }
-
-    getTab(index: number): TabData | undefined {
-        if (0 <= index && index < this._tabs.length) {
-            return this._tabs[index];
+    updateName() {
+        this._dirtyName = true;
+    }
+    updateVisible(newValue: boolean) {
+        if (this._visible !== newValue) {
+            this._visible = newValue;
+            this._dirtyVisible = true;
+        }
+    }
+    complete() {
+        this._dirtyName = false;
+        this._dirtyVisible = false;
+    }
+    get current(): number {
+        return this._current;
+    }
+    set current(newValue: number) {
+        this._current = newValue;
+    }
+    get name(): string {
+        if (0 <= this._current && this._current < this._tabs.length) {
+            return this._tabs[this._current].name;
+        }
+        return '';
+    }
+    get visible(): boolean {
+        return this._visible;
+    }
+    get dirtyName(): boolean {
+        return this._dirtyName;
+    }
+    get dirtyVisible(): boolean {
+        return this._dirtyVisible;
+    }
+    getTabs(): Array<TabData> {
+        return this._tabs;
+    }
+    getTab(tabno: number): TabData | undefined {
+        if (0 <= tabno && tabno < this._tabs.length) {
+            return this._tabs[tabno];
         }
         return undefined;
     }
-    storeTab(index: number, name: string, text: string, selectionStart: number, selectionEnd: number, scrollTop: number, scrollLeft: number) {
-        if (0 <= index && index < this._tabs.length) {
-            var tab = this._tabs[index];
+    storeTab(tabno: number, name: string, text: string, selectionStart: number, selectionEnd: number, scrollTop: number, scrollLeft: number) {
+        if (0 <= tabno && tabno < this._tabs.length) {
+            const tab = this._tabs[tabno];
             tab.name = name;
             tab.text = text;
             tab.selectionStart = selectionStart;
             tab.selectionEnd = selectionEnd;
             tab.scrollTop = scrollTop;
             tab.scrollLeft = scrollLeft;
-            this._dirty = true;
+        }
+    }
+    storeName(tabno: number, name: string) {
+        if (0 <= tabno && tabno < this._tabs.length) {
+            if (this._tabs[tabno].name !== name) {
+                this._tabs[tabno].name = name;
+            }
         }
     }
     appendTab() {
@@ -274,43 +319,152 @@ class TabState {
             scrollTop: 0,
             scrollLeft: 0,
         });
-        this._dirty = true;
+        this._current = this._tabs.length - 1;
     }
     removeTab() {
         if (1 < this._tabs.length && 0 <= this._current && this._current < this._tabs.length) {
             this._tabs.splice(this._current, 1);
             this._current = Math.min(this._current, this._tabs.length - 1);
+        }
+    }
+    getDowndownContent(): string {
+        return this._tabs.map((tab, index) => `<option value="${index}">${tab.name}</option>`).join('');
+    }
+}
+
+class HeaderViewState extends BaseState<string> {
+    constructor() {
+        super('');
+    }
+}
+
+interface RowPosition {
+    top: number;
+    bottom: number;
+}
+
+class LinenoViewState {
+    _content: string;
+    _dirty: boolean;
+    _rows: Array<RowPosition>;
+    constructor() {
+        this._content = '';
+        this._dirty = false;
+        this._rows = new Array<RowPosition>();
+    }
+    update(content: string) {
+        if (this._content !== content) {
+            this._content = content;
             this._dirty = true;
         }
     }
-
     complete() {
         this._dirty = false;
     }
-
-    get current(): number {
-        return this._current;
-    }
-    set current(newValue: number) {
-        if (this._current !== newValue) {
-            this._current = newValue;
-            this._dirty = true;
-        }
-    }
-    get name(): string {
-        if (0 <= this._current && this._current < this._tabs.length) {
-            return this._tabs[this._current].name;
-        }
-        return '';
-    }
-    set name(newValue: string) {
-        if (0 <= this._current && this._current < this._tabs.length) {
-            this._tabs[this._current].name = newValue;
-            this._dirty = true;
-        }
-    }
     get content(): string {
-        return this._tabs.map((tab, index) => `<option value="${index}">${tab.name}</option>`).join('');
+        return this._content;
+    }
+    get dirty(): boolean {
+        return this._dirty;
+    }
+    reflectContent(element: HTMLElement) {
+        element.innerHTML = this._content;
+        const spans = element.querySelectorAll('span');
+        const spansLen = spans.length;
+        const result = new Array<RowPosition>;
+        for (let i = 0; i < spansLen; i++) {
+            const e = spans[i];
+            result.push({top: e.offsetTop, bottom: e.offsetTop + e.offsetHeight});
+        }
+        this._rows = result;
+    }
+    getViewportTopAtRow(row: number, def: number = NaN): number {
+        if (0 <= row && row < this._rows.length) {
+            return this._rows[row].top;
+        }
+        return def;
+    }
+    getViewportBottomAtRow(row: number, def: number = NaN): number {
+        if (0 <= row && row < this._rows.length) {
+            return this._rows[row].bottom;
+        }
+        return def;
+    }
+    getStartRowAtViewportTop(viewportTop: number): number {
+        return Math.max(0, this._rows.findIndex(v => viewportTop < v.bottom));
+    }
+    getEndRowAtViewportBottom(viewportBottom: number): number {
+        return Math.max(0, this._rows.findLastIndex(v => v.top < viewportBottom));
+    }
+}
+
+class HighlightViewState {
+    _content: string;
+    _rows: Array<string>;
+    _viewport_top: number;
+    _viewport_bottom: number;
+    _viewport_top_row: number;
+    _viewport_bottom_row: number;
+    _dirty: boolean;
+    constructor() {
+        this._content = '';
+        this._rows = new Array<string>();
+        this._viewport_top = 0;
+        this._viewport_bottom = 0;
+        this._viewport_top_row = 0;
+        this._viewport_bottom_row = 0;
+        this._dirty = false;
+    }
+    updateContent(content: string) {
+        this._content = content;
+        this._rows = content.split('\n');
+        this._dirty = true;
+    }
+    updateViewport(top: number, bottom: number) {
+        if (this._viewport_top !== top || this._viewport_bottom !== bottom) {
+            this._viewport_top = top;
+            this._viewport_bottom = bottom;
+        }
+    }
+    updateViewportRow(start: number, end: number) {
+        if (this._viewport_top_row !== start || this._viewport_bottom_row !== end) {
+            this._viewport_top_row = start;
+            this._viewport_bottom_row = end;
+            this._dirty = true;
+        }
+    }
+    complete() {
+        this._dirty = false;
+    }    
+    get dirty(): boolean {
+        return this._dirty;
+    }
+    reflectContent(element: HTMLElement) {
+        element.innerHTML = this._rows.slice(this._viewport_top_row, this._viewport_bottom_row + 1).join('\n');
+    }
+}
+
+class SuggestionViewState {
+    _content: string;
+    _visible: boolean;
+    _dirty: boolean;
+    constructor() {
+        this._content = '';
+        this._visible = false;
+        this._dirty = false;
+    }
+    updateContent(content: string) {
+        if (this._content !== content) {
+            this._content = content;
+            this._visible = content.length !== 0;
+            this._dirty = true;
+        }
+    }
+    complete() {
+        this._dirty = false;
+    }    
+    get content(): string {
+        return this._content;
     }
     get visible(): boolean {
         return this._visible;
@@ -324,60 +478,6 @@ class TabState {
     get dirty(): boolean {
         return this._dirty;
     }
-    get tabs(): Array<TabData> {
-        return this._tabs;
-    }
-}
-
-class HeaderViewState {
-    _content: string;
-    _dirty: boolean;
-    constructor() {
-        this._content = '';
-        this._dirty = false;
-    }
-    update(newContent: string) {
-        if (this._content !== newContent) {
-            this._content = newContent;
-            this._dirty = true;
-        }
-    }
-    complete() {
-        this._dirty = false;
-    }
-    get content(): string {
-        return this._content;
-    }
-    get dirty(): boolean {
-        return this._dirty;
-    }
-}
-
-interface RowPosition {
-    top: number;
-    bottom: number;
-}
-
-interface LinenoViewState {
-    content: string;
-    rows: Array<RowPosition>;
-    dirty: boolean;
-}
-
-interface HighlightViewState {
-    content: string;
-    rows: Array<string>;
-    viewport_top: number;
-    viewport_bottom: number;
-    row_start: number;
-    row_end: number;
-    dirty: boolean;
-}
-
-interface SuggestionViewState {
-    content: string;
-    visible: boolean;
-    dirty: boolean;
 }
 
 export class Editor extends HTMLElement {
@@ -415,12 +515,12 @@ export class Editor extends HTMLElement {
     private textareaListenerScroll: (event: Event) => void;
     private textareaResizeObserver: ResizeObserver;
     private textareaListenerSelectionchange: (event: Event) => void;
-    private textareaContentState: ContentState;
+    private textareaValueState: ValueState;
     private textareaSelectionStartState: SelectionState;
     private textareaSelectionEndState: SelectionState;
     private textareaScrollSizeState: SizeState;
     private textareaClientSizeState: SizeState;
-    private textareaScrollPositionState: ScrollState;
+    private textareaScrollPositionState: ScrollPositionState;
     // suggestion view
     private suggestionView: HTMLElement | undefined;
     private suggestionViewSelect: HTMLSelectElement | undefined;
@@ -451,25 +551,25 @@ export class Editor extends HTMLElement {
         this.headerViewListenerChange = e => this.handleHeaderViewChange(e);
         this.headerViewState = new HeaderViewState();
         // initialize lineno view
-        this.linenoViewState = {content: '', rows: new Array<RowPosition>, dirty: false};
+        this.linenoViewState = new LinenoViewState();
         // initialize body container
         // initialize highlight view
-        this.highlightViewState = {content: '', rows: new Array<string>, viewport_top: 0, viewport_bottom: 0,row_start: 0, row_end: 0, dirty: false};
+        this.highlightViewState = new HighlightViewState();
         // initialize textarea
         this.textareaListenerKeydown = e => this.handleTextareaKeyDown(e);
         this.textareaListenerInput = e => this.handleTextareaInput(e);
         this.textareaListenerScroll = e => this.handleTextareaScroll(e);
         this.textareaResizeObserver = new ResizeObserver(e => this.handleTextareaReSize(e));
         this.textareaListenerSelectionchange = e => this.handleTextareaSelectionchange(e);
-        this.textareaContentState = new ContentState();
+        this.textareaValueState = new ValueState();
         this.textareaSelectionStartState = new SelectionState();
         this.textareaSelectionEndState = new SelectionState();
         this.textareaScrollSizeState = new SizeState();
         this.textareaClientSizeState = new SizeState();
-        this.textareaScrollPositionState = new ScrollState();
+        this.textareaScrollPositionState = new ScrollPositionState();
         // initialize suggestion view
         this.suggestionViewListenerKeydown = e => this.handleSuggestionViewKeyDown(e);
-        this.suggestionViewState = {content: '', visible: false, dirty: false};
+        this.suggestionViewState = new SuggestionViewState();
         // common
         this.documentListenerClick = e => this.handleDocumentClick(e);
         // initialize animation frame
@@ -530,7 +630,7 @@ export class Editor extends HTMLElement {
         }
         // initialize suggestion view
         this.suggestionViewListenerKeydown = e => this.handleSuggestionViewKeyDown(e);
-        this.suggestionViewState = {content: '', visible: false, dirty: false};
+        this.suggestionViewState = new SuggestionViewState();
         // start worker
         this.worker = new SharedWorker(EditorWorker);
         this.worker.port.onmessage = e => this.handleWorkerMessage(e);
@@ -554,13 +654,13 @@ export class Editor extends HTMLElement {
         // store current tab
         var tabNo = this.headerViewTabState.current;
         var tabName = (this.connected && this.headerViewTabInput) ? this.headerViewTabInput.value : this.headerViewTabState.name;
-        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaContentState.value;
+        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaValueState.value;
         var selectionStart = (this.connected && this.textarea) ? this.textarea.selectionStart : this.textareaSelectionStartState.position;
         var selectionEnd = (this.connected && this.textarea) ? this.textarea.selectionEnd : this.textareaSelectionEndState.position;
         var scrollTop = this.textareaScrollPositionState.top;
         var scrollLeft = this.textareaScrollPositionState.left;
         this.headerViewTabState.storeTab(tabNo, tabName, text, selectionStart, selectionEnd, scrollTop, scrollLeft);
-        this.textareaContentState.update(text, false);
+        this.textareaValueState.update(text, false);
         // update scroll position when reconnected to the DOM
         this.textareaScrollPositionState.reset();
         // set connected
@@ -583,12 +683,12 @@ export class Editor extends HTMLElement {
         // store current tab
         var tabNo = this.headerViewTabState.current;
         var tabName = (this.connected && this.headerViewTabInput) ? this.headerViewTabInput.value : this.headerViewTabState.name;
-        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaContentState.value;
+        var text = (this.connected && this.textarea) ? this.textarea.value : this.textareaValueState.value;
         var selectionStart = (this.connected && this.textarea) ? this.textarea.selectionStart : this.textareaSelectionStartState.position;
         var selectionEnd = (this.connected && this.textarea) ? this.textarea.selectionEnd : this.textareaSelectionEndState.position;
         var scrollTop = this.textareaScrollPositionState.top;
         var scrollLeft = this.textareaScrollPositionState.left;
-        this.textareaContentState.update(text, false);
+        this.textareaValueState.update(text, false);
         this.headerViewTabState.storeTab(tabNo, tabName, text, selectionStart, selectionEnd, scrollTop, scrollLeft);
         // return state
         return JSON.stringify({
@@ -597,7 +697,7 @@ export class Editor extends HTMLElement {
             selectionEnd: selectionEnd,
             scrollTop: scrollTop,
             scrollLeft: scrollLeft,
-            tabs: this.headerViewTabState.tabs,
+            tabs: this.headerViewTabState.getTabs(),
             current: tabNo,
         });
     }
@@ -647,8 +747,8 @@ export class Editor extends HTMLElement {
         } catch {
             state_obj.text = newValue;
         }
-        // store
-        this.textareaContentState.update(state_obj.text);
+        // update state
+        this.textareaValueState.update(state_obj.text);
         this.textareaSelectionStartState.update(getCursor(state_obj.text, state_obj.selectionStart));
         this.textareaSelectionEndState.update(getCursor(state_obj.text, state_obj.selectionEnd));
         this.textareaScrollPositionState.update(state_obj.scrollTop, state_obj.scrollLeft);
@@ -677,35 +777,46 @@ export class Editor extends HTMLElement {
         this.headerViewSelect!.removeEventListener('change', this.headerViewListenerChange);
     }
 
-    private isVisibleHeaderViewTabSelect(): boolean {
-        return this.headerViewTabSelect!.style.visibility === 'visible';
-    }
-
     private visibleHeaderViewTabSelect() {
         if (!this.headerViewTabState.visible) {
-            this.headerViewTabState.visible = true;
+            this.headerViewTabState.updateVisible(true);
             this.requestTickAnimationFrame();
         }
     }
 
     private hiddenHeaderViewTabSelect() {
         if (this.headerViewTabState.visible) {
-            this.headerViewTabState.visible = false;
+            this.headerViewTabState.updateVisible(false);
             this.requestTickAnimationFrame();
         }
     }
 
-    private focusHeaderViewTabSelect() {
-        if (this.isVisibleHeaderViewTabSelect()) {
-            this.headerViewTabSelect!.selectedIndex = 0;
-            this.headerViewTabSelect!.scrollTop = 0;
-            this.headerViewTabSelect!.focus();
+    private storeTab(tabno: number) {
+        this.headerViewTabState.storeTab(
+            tabno,
+            this.headerViewTabInput!.value,
+            this.textarea!.value,
+            this.textarea!.selectionStart,
+            this.textarea!.selectionEnd,
+            this.textareaScrollPositionState.top,
+            this.textareaScrollPositionState.left);
+    }
+
+    private loadTab(tabNo: number) {
+        const tab = this.headerViewTabState.getTab(tabNo);
+        if (tab) {
+            this.textareaValueState.update(tab.text);
+            this.textareaSelectionStartState.update(getCursor(tab.text, tab.selectionStart));
+            this.textareaSelectionEndState.update(getCursor(tab.text, tab.selectionEnd));
+            this.textareaScrollPositionState.update(tab.scrollTop, tab.scrollLeft);
+            this.headerViewTabState.updateName();
+            this.reflectToTextarea();
         }
     }
 
     private handleHeaderViewTabDropdownClick(event: MouseEvent): void {
         if (!this.headerViewTabState.visible) {
-            this.headerViewTabState.name = this.headerViewTabInput!.value;
+            this.headerViewTabState.storeName(this.headerViewTabState.current, this.headerViewTabInput!.value);
             this.visibleHeaderViewTabSelect();
         } else {
             this.hiddenHeaderViewTabSelect();
@@ -717,47 +828,43 @@ export class Editor extends HTMLElement {
         const curTabNo = this.headerViewTabState.current;
         const newTabNo = this.headerViewTabSelect!.selectedIndex;
         if (curTabNo !== newTabNo) {
-            // store current
-            this.headerViewTabState.storeTab(
-                curTabNo,
-                this.headerViewTabInput!.value,
-                this.textarea!.value,
-                this.textarea!.selectionStart,
-                this.textarea!.selectionEnd,
-                this.textareaScrollPositionState.top,
-                this.textareaScrollPositionState.left);
-            // load new
-            var newTab = this.headerViewTabState.getTab(newTabNo);
-            if (newTab) {
-                this.textareaContentState.update(newTab.text);
-                this.textareaSelectionStartState.update(getCursor(newTab.text, newTab.selectionStart));
-                this.textareaSelectionEndState.update(getCursor(newTab.text, newTab.selectionEnd));
-                this.textareaScrollPositionState.update(newTab.scrollTop, newTab.scrollLeft);
-                this.reflectToTextarea();
-            }
+            // store current tab
+            this.storeTab(curTabNo);
+            // set current tab
             this.headerViewTabState.current = newTabNo;
+            // load new tab
+            this.loadTab(newTabNo);
         }
-        this.headerViewTabState.visible = false;
+        this.headerViewTabState.updateVisible(false);
         this.requestTickAnimationFrame();
         event.stopPropagation();
     }
 
     private handleHeaderViewTabAddClick(event: MouseEvent): void {
+        const curTabNo = this.headerViewTabState.current;
+        // append new tab
         this.headerViewTabState.appendTab();
-        this.requestTickAnimationFrame();
+        // store current tab
+        this.storeTab(curTabNo);
+        // load new tab
+        this.loadTab(this.headerViewTabState.current);
+        // event
         event.stopPropagation();
     }
 
     private handleHeaderViewTabDelClick(event: MouseEvent): void {
+        // remove current tab
         this.headerViewTabState.removeTab();
-        this.requestTickAnimationFrame();
+        // load new tab
+        this.loadTab(this.headerViewTabState.current);
+        // event
         event.stopPropagation();
     }
 
     private handleHeaderViewChange(event: Event): void {
         const row = parseInt((event.target as HTMLOptionElement).value);
-        if (0 <= row && row < this.linenoViewState.rows.length) {
-            const top = this.linenoViewState.rows[row].top;
+        const top = this.linenoViewState.getViewportTopAtRow(row);
+        if (!isNaN(top)) {
             window.requestAnimationFrame(() => {
                 this.textarea!.scrollTop = top;
             });
@@ -765,19 +872,21 @@ export class Editor extends HTMLElement {
     }
 
     private reflectToHeaderView() {
-        if (this.headerViewTabState.dirty) {
+        if (this.headerViewTabState.dirtyName) {
             this.headerViewTabInput!.value = this.headerViewTabState.name;
+        }
+        if (this.headerViewTabState.dirtyVisible) {
             if (this.headerViewTabState.visible) {
-                this.headerViewTabSelect!.innerHTML = this.headerViewTabState.content;
+                this.headerViewTabSelect!.innerHTML = this.headerViewTabState.getDowndownContent();
                 this.headerViewTabSelect!.style.visibility = 'visible';
             } else if (this.headerViewTabSelect!.style.visibility !== 'hidden') {
                 this.headerViewTabSelect!.style.visibility = 'hidden';
             }
-            this.headerViewTabState.complete();
         }
+        this.headerViewTabState.complete();
         if (this.headerViewState.dirty) {
             const selected = this.headerViewSelect!.selectedIndex;
-            this.headerViewSelect!.innerHTML = this.headerViewState.content;
+            this.headerViewSelect!.innerHTML = this.headerViewState.value;
             this.headerViewSelect!.selectedIndex = selected;
             this.headerViewState.complete();
         }
@@ -790,16 +899,8 @@ export class Editor extends HTMLElement {
         const selectionDirty = this.linenoViewState.dirty || this.textareaSelectionStartState.dirty || this.textareaSelectionEndState.dirty;
         // update content
         if (viewStateDirty) {
-            this.linenoViewCode!.innerHTML = this.linenoViewState.content;
-            const spans = this.linenoViewCode!.querySelectorAll('span');
-            const spansLen = spans.length;
-            const result = new Array<RowPosition>;
-            for (let i = 0; i < spansLen; i++) {
-                const e = spans[i];
-                result.push({top: e.offsetTop, bottom: e.offsetTop + e.offsetHeight});
-            }
-            this.linenoViewState.rows = result;
-            this.linenoViewState.dirty = false;
+            this.linenoViewState.reflectContent(this.linenoViewCode!);
+            this.linenoViewState.complete();
         }
         // update selection
         if (selectionDirty) {
@@ -827,38 +928,32 @@ export class Editor extends HTMLElement {
     // highlight view
 
     private reflectToHighlightView() {
-        const scrollSizeState = new SizeState(this.textareaScrollSizeState.width, 0, this.textareaScrollSizeState.dirty);
-        const scrollPositionState = new ScrollState(0, this.textareaScrollPositionState.left, false, this.textareaScrollPositionState.dirtyLeft);
+        const highlightViewScrollSize = new SizeState(this.textareaScrollSizeState.width, 0, this.textareaScrollSizeState.dirty);
+        const highlightViewScrollPosition = new ScrollPositionState(0, this.textareaScrollPositionState.left, false, this.textareaScrollPositionState.dirtyLeft);
+        // update state
         if (this.highlightViewState.dirty || this.textareaClientSizeState.dirty || this.textareaScrollPositionState.dirtyTop) {
             const viewport_top = this.textareaScrollPositionState.top;
             const viewport_bottom = viewport_top + this.textareaClientSizeState.height;
-            const row_start = Math.max(0, this.linenoViewState.rows.findIndex(v => viewport_top < v.bottom));
-            const row_end = Math.max(0, this.linenoViewState.rows.findLastIndex(v => v.top < viewport_bottom));
-            // update state row_start, row_end
-            if (this.highlightViewState.row_start !== row_start || this.highlightViewState.row_end !== row_end) {
-                this.highlightViewState.row_start = row_start;
-                this.highlightViewState.row_end = row_end;
-                this.highlightViewState.dirty = true;
-            }
+            const viewport_top_row = this.linenoViewState.getStartRowAtViewportTop(viewport_top);
+            const viewport_bottom_row = this.linenoViewState.getEndRowAtViewportBottom(viewport_bottom);
             // update state viewport_top, viewport_bottom
-            if (this.highlightViewState.viewport_top !== viewport_top || this.highlightViewState.viewport_bottom !== viewport_bottom) {
-                this.highlightViewState.viewport_top = viewport_top;
-                this.highlightViewState.viewport_bottom = viewport_bottom;
-            }
-            // update state scroll size height
-            scrollSizeState.updateHeight(((row_end < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_end].bottom : 0) - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0), true);
-            // update state scroll position top
-            scrollPositionState.updateTop(viewport_top - ((row_start < this.linenoViewState.rows.length) ? this.linenoViewState.rows[row_start].top : 0), true);
-            // update content
-            if (this.highlightViewState.dirty) {
-                this.highlightViewCode!.innerHTML = this.highlightViewState.rows.slice(row_start, row_end + 1).join('\n');
-                this.highlightViewState.dirty = false;
-            }
+            this.highlightViewState.updateViewport(viewport_top, viewport_bottom);
+            // update state row_start, row_end
+            this.highlightViewState.updateViewportRow(viewport_top_row, viewport_bottom_row);
+            // calculate scroll size height
+            highlightViewScrollSize.updateHeight(this.linenoViewState.getViewportBottomAtRow(viewport_bottom_row, 0) - this.linenoViewState.getViewportTopAtRow(viewport_top_row, 0), true);
+            // calculate scroll position top
+            highlightViewScrollPosition.updateTop(viewport_top - this.linenoViewState.getViewportTopAtRow(viewport_top_row, 0), true);
+        }
+        // update content
+        if (this.highlightViewState.dirty) {
+            this.highlightViewState.reflectContent(this.highlightViewCode!);
+            this.highlightViewState.complete();
         }
         // update scroll size
-        if (scrollSizeState.dirty) {
-            this.highlightViewPre!.style.width = scrollSizeState.width + 'px';
-            this.highlightViewPre!.style.height = scrollSizeState.height + 'px';
+        if (highlightViewScrollSize.dirty) {
+            this.highlightViewPre!.style.width = highlightViewScrollSize.width + 'px';
+            this.highlightViewPre!.style.height = highlightViewScrollSize.height + 'px';
         }
         // update client size
         if (this.textareaClientSizeState.dirty) {
@@ -866,11 +961,11 @@ export class Editor extends HTMLElement {
             this.highlightView!.style.height = this.textareaClientSizeState.height + 'px';
         }
         // update scroll position
-        if (scrollPositionState.dirtyLeft) {
-            this.highlightView!.scrollLeft = scrollPositionState.left;
+        if (highlightViewScrollPosition.dirtyLeft) {
+            this.highlightView!.scrollLeft = highlightViewScrollPosition.left;
         }
-        if (scrollPositionState.dirtyTop) {
-            this.highlightView!.scrollTop = scrollPositionState.top;
+        if (highlightViewScrollPosition.dirtyTop) {
+            this.highlightView!.scrollTop = highlightViewScrollPosition.top;
         }
     }
 
@@ -946,9 +1041,9 @@ export class Editor extends HTMLElement {
     }
 
     private reflectToTextarea() {
-        if (this.textareaContentState.dirty) {
+        if (this.textareaValueState.dirty) {
             if (this.textarea) {
-                this.textarea.value = this.textareaContentState.value;
+                this.textarea.value = this.textareaValueState.value;
                 this.textarea.selectionStart = this.textareaSelectionStartState.position;
                 this.textarea.selectionEnd = this.textareaSelectionEndState.position;
                 this.postWorkerUpdate();
@@ -963,11 +1058,11 @@ export class Editor extends HTMLElement {
     }
 
     private storeTextareaValue() {
-        this.textareaContentState.update(this.textarea!.value);
+        this.textareaValueState.update(this.textarea!.value);
     }
 
     private reflectedTextareaValue() {
-        this.textareaContentState.complete();
+        this.textareaValueState.complete();
     }
 
     private storeTextareaSelection() {
@@ -1117,7 +1212,7 @@ export class Editor extends HTMLElement {
     }
 
     private reflectToSuggestionView() {
-        const dirty = this.textareaContentState.dirty || this.suggestionViewState.dirty;
+        const dirty = this.textareaValueState.dirty || this.suggestionViewState.dirty;
         if (dirty) {
             const caret = this.highlightViewCode!.querySelector('span.caret') as HTMLSpanElement;
             if (this.suggestionViewState.visible && caret) {
@@ -1133,7 +1228,8 @@ export class Editor extends HTMLElement {
                 this.suggestionView!.style.visibility = 'hidden';
             }
         }
-        this.suggestionViewState.dirty = false;
+        this.suggestionViewState.complete();
+        // this.suggestionViewState.dirty = false;
     }
 
     private isVisibleSuggestionView(): boolean {
@@ -1143,7 +1239,6 @@ export class Editor extends HTMLElement {
     private hiddenSuggestionView() {
         if (this.suggestionViewState.visible) {
             this.suggestionViewState.visible = false;
-            this.suggestionViewState.dirty = true;
             this.requestTickAnimationFrame();
         }
     }
@@ -1189,28 +1284,15 @@ export class Editor extends HTMLElement {
 
     private handleWorkerMessage(event: MessageEvent<any>):any {
         // header view
-        if (this.headerViewState.content !== event.data.headerViewHtml) {
-            this.headerViewState.update(event.data.headerViewHtml);
-            this.requestTickAnimationFrame();
-        }
+        this.headerViewState.update(event.data.headerViewHtml);
         // lineno view
-        if (this.linenoViewState.content !== event.data.linenoViewHtml) {
-            this.linenoViewState.content = event.data.linenoViewHtml;
-            this.linenoViewState.dirty = true;
-            this.requestTickAnimationFrame();
-        }
+        this.linenoViewState.update(event.data.linenoViewHtml);
         // highlight view
-        if (this.highlightViewState.content !== event.data.highlightViewHtml) {
-            this.highlightViewState.content = event.data.highlightViewHtml;
-            this.highlightViewState.rows = event.data.highlightViewHtml.split('\n');
-            this.highlightViewState.dirty = true;
-            this.requestTickAnimationFrame();
-        }
+        this.highlightViewState.updateContent(event.data.highlightViewHtml);
         // suggestion view
-        if (this.suggestionViewState.content !== event.data.suggestionViewHtml) {
-            this.suggestionViewState.content = event.data.suggestionViewHtml;
-            this.suggestionViewState.visible = (event.data.suggestionViewHtml as string).length !== 0;
-            this.suggestionViewState.dirty = true;
+        this.suggestionViewState.updateContent(event.data.suggestionViewHtml);
+        // update request
+        if (this.headerViewState.dirty || this.linenoViewState.dirty || this.highlightViewState.dirty || this.suggestionViewState.dirty) {
             this.requestTickAnimationFrame();
         }
     }
